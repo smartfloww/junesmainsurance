@@ -1,8 +1,8 @@
 # Engr. Jun Esma — Personal Advisor Website
 
-A responsive static website for Engr. Jun Esma, Senior Agency Manager at Sun
-Life Grepa Financial, Inc. It uses plain HTML, CSS and JavaScript with no build
-step or runtime dependencies.
+A responsive static website for Engr. Jun Esma, a financial adviser with 30+
+years of experience. It uses plain HTML, CSS and JavaScript with no build step
+or runtime dependencies.
 
 ## Pages
 
@@ -27,8 +27,8 @@ python3 -m http.server 8000
 
 Then visit `http://localhost:8000`.
 
-Google Fonts and supporting editorial photography load from external URLs.
-The advisor portrait is stored at `assets/img/jun-esma-headshot.jpg`.
+Editorial photography loads from external URLs. The advisor portrait is stored
+at `assets/img/jun-esma-headshot.jpg`.
 
 ## Consultation form
 
@@ -39,7 +39,7 @@ relevant topic on the consultation page.
 
 ## Styling and behavior
 
-- `css/styles.css` defines the responsive deep-navy, muted champagne and cool
-  slate design system, with Playfair Display headings and Inter body text.
-- `js/main.js` handles the mobile menu, calm scroll reveals, current year,
+- `css/styles.css` defines a responsive palette of softened blue, muted yellow
+  and cool neutrals with Arial typography.
+- `js/main.js` handles the mobile menu, current year,
   plan-topic preselection and email-draft handoff.
