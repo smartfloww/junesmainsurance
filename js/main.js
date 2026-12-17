@@ -1,15 +1,8 @@
 (function () {
   "use strict";
 
-  var nav = document.getElementById("nav");
   var toggle = document.getElementById("nav-toggle");
   var links = document.getElementById("nav-links");
-
-  function updateNav() {
-    if (nav) nav.classList.toggle("nav--scrolled", window.scrollY > 8);
-  }
-  updateNav();
-  window.addEventListener("scroll", updateNav, { passive: true });
 
   if (toggle && links) {
     toggle.addEventListener("click", function () {
@@ -24,21 +17,6 @@
         toggle.setAttribute("aria-label", "Open menu");
       }
     });
-  }
-
-  var revealItems = document.querySelectorAll(".reveal");
-  if ("IntersectionObserver" in window) {
-    var observer = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add("is-visible");
-          observer.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.12, rootMargin: "0px 0px -35px 0px" });
-    revealItems.forEach(function (item) { observer.observe(item); });
-  } else {
-    revealItems.forEach(function (item) { item.classList.add("is-visible"); });
   }
 
   document.querySelectorAll("[data-year]").forEach(function (item) {
@@ -64,7 +42,7 @@
       var selectedTopic = topicSelect && topicSelect.selectedIndex > 0
         ? topicSelect.options[topicSelect.selectedIndex].text
         : "General advice";
-      var subject = "Consultation request — " + selectedTopic;
+      var subject = "Consultation request: " + selectedTopic;
       var body = [
         "Hello Engr. Jun,",
         "",
