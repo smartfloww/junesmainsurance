@@ -234,6 +234,9 @@ Any Node.js host works. The simplest options:
 4. Deploy. Then set `NEXT_PUBLIC_SITE_URL` to the final domain and redeploy once so
    email links use the right URL.
 
+The `npm start` command uses Railway's injected `PORT` value. If you set a custom Start
+Command in Railway, use `npm start` so the app listens on the port Railway assigned.
+
 **Self-hosted (VPS, etc.)**
 
 ```bash
