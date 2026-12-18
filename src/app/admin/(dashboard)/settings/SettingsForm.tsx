@@ -45,6 +45,8 @@ export default function SettingsForm({
 
   const [profileUrl, setProfileUrl] = useState(profilePhotoUrl);
   const [artworkUrl, setArtworkUrl] = useState(homeArtworkUrl);
+  const [profilePath, setProfilePath] = useState(settings.profile_photo_path);
+  const [artworkPath, setArtworkPath] = useState(settings.home_artwork_path);
   const [uploading, setUploading] = useState<"profile" | "artwork" | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
@@ -64,13 +66,20 @@ export default function SettingsForm({
 
   async function handleProfileUpload(file: File) {
     setUploadError(null);
+    const previousUrl = profileUrl;
+    const localPreviewUrl = URL.createObjectURL(file);
+    setProfileUrl(localPreviewUrl);
     setUploading("profile");
-    const result = await uploadProfilePhoto({ file, replacedPath: settings.profile_photo_path });
+    const result = await uploadProfilePhoto({ file, replacedPath: profilePath });
     if (result.ok && result.url) {
+      URL.revokeObjectURL(localPreviewUrl);
+      setProfilePath(result.path ?? profilePath);
       setProfileUrl(result.url);
       setMessage({ ok: true, text: result.message });
       router.refresh();
     } else {
+      URL.revokeObjectURL(localPreviewUrl);
+      setProfileUrl(previousUrl);
       setUploadError(result.message);
     }
     setUploading(null);
@@ -78,13 +87,20 @@ export default function SettingsForm({
 
   async function handleArtworkUpload(file: File) {
     setUploadError(null);
+    const previousUrl = artworkUrl;
+    const localPreviewUrl = URL.createObjectURL(file);
+    setArtworkUrl(localPreviewUrl);
     setUploading("artwork");
-    const result = await uploadHomeArtwork({ file, replacedPath: settings.home_artwork_path });
+    const result = await uploadHomeArtwork({ file, replacedPath: artworkPath });
     if (result.ok && result.url) {
+      URL.revokeObjectURL(localPreviewUrl);
+      setArtworkPath(result.path ?? artworkPath);
       setArtworkUrl(result.url);
       setMessage({ ok: true, text: result.message });
       router.refresh();
     } else {
+      URL.revokeObjectURL(localPreviewUrl);
+      setArtworkUrl(previousUrl);
       setUploadError(result.message);
     }
     setUploading(null);
@@ -105,10 +121,10 @@ export default function SettingsForm({
           Square photo of the adviser (1:1). Used on the homepage hero and About page.
           Automatically cropped and converted to WebP.
         </p>
-        <div className="upload-box">
+        <div className="upload-box settings-upload-box">
           {profileUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- admin preview
-            <img className="upload-preview upload-preview-square" src={profileUrl} alt="Profile photo preview" />
+            <img key={profileUrl} className="upload-preview upload-preview-square settings-preview" src={profileUrl} alt="Profile photo preview" />
           ) : (
             <div
               className="upload-preview upload-preview-square"
@@ -117,16 +133,24 @@ export default function SettingsForm({
               No photo yet
             </div>
           )}
-          <input
+          <div className="settings-upload-controls">
+            <label className="button button-secondary button-small" htmlFor="profile-photo-file">
+              {uploading === "profile" ? "Uploading photo…" : "Choose photo"}
+            </label>
+            <input
+            id="profile-photo-file"
+            className="settings-file-input"
             type="file"
             accept={IMAGE_ACCEPT}
             disabled={uploading !== null}
             onChange={(e) => {
               const file = e.target.files?.[0];
               if (file) handleProfileUpload(file);
+              e.currentTarget.value = "";
             }}
-          />
-          {uploading === "profile" ? <small>Uploading photo…</small> : null}
+            />
+            <small>Choose a JPG, PNG, WebP or AVIF image. The preview updates as soon as you select it.</small>
+          </div>
         </div>
       </div>
 
@@ -136,10 +160,10 @@ export default function SettingsForm({
           The portrait-format illustration next to “Why protection comes first” on the
           homepage (5:6). Any replacement is resized automatically.
         </p>
-        <div className="upload-box">
+        <div className="upload-box settings-upload-box">
           {artworkUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- admin preview
-            <img className="upload-preview" src={artworkUrl} alt="Artwork preview" style={{ aspectRatio: "5 / 6" }} />
+            <img key={artworkUrl} className="upload-preview settings-preview" src={artworkUrl} alt="Artwork preview" style={{ aspectRatio: "5 / 6" }} />
           ) : (
             <div
               className="upload-preview"
@@ -148,16 +172,24 @@ export default function SettingsForm({
               No artwork yet
             </div>
           )}
-          <input
+          <div className="settings-upload-controls">
+            <label className="button button-secondary button-small" htmlFor="home-artwork-file">
+              {uploading === "artwork" ? "Uploading artwork…" : "Choose artwork"}
+            </label>
+            <input
+            id="home-artwork-file"
+            className="settings-file-input"
             type="file"
             accept={IMAGE_ACCEPT}
             disabled={uploading !== null}
             onChange={(e) => {
               const file = e.target.files?.[0];
               if (file) handleArtworkUpload(file);
+              e.currentTarget.value = "";
             }}
-          />
-          {uploading === "artwork" ? <small>Uploading artwork…</small> : null}
+            />
+            <small>Choose a JPG, PNG, WebP or AVIF image. The preview updates as soon as you select it.</small>
+          </div>
         </div>
       </div>
 
@@ -277,9 +309,10 @@ export default function SettingsForm({
         </div>
       </div>
 
-      <div className="admin-actions">
+      <div className="settings-save-bar">
+        <span>Save contact and About page text when you finish editing.</span>
         <button className="button button-primary" type="submit" disabled={pending}>
-          {pending ? "Saving…" : "Save settings"}
+          {pending ? "Saving changes…" : "Save text settings"}
         </button>
       </div>
     </form>

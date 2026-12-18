@@ -4,9 +4,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { randomUUID } from "node:crypto";
 import { createClient } from "@/lib/supabase/client";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { NotAuthenticatedError, requireAuthenticatedUser } from "@/lib/auth";
-import { uploadProcessedImage } from "@/lib/media-actions";
+import {
+  deleteStorageObjectIfUnreferenced,
+  uploadProcessedImage,
+} from "@/lib/media-actions";
 import { publicMediaUrl } from "@/lib/supabase/storage";
 
 export interface SettingsResult {
@@ -96,7 +101,7 @@ export async function uploadProfilePhoto(input: {
     file: input.file,
     slot: "profile",
     folder: "profile",
-    baseName: "jun-esma-headshot",
+    baseName: `jun-esma-headshot-${randomUUID()}`,
     replacedPath: input.replacedPath,
   });
   if (!result.ok || !result.path) {
@@ -109,10 +114,17 @@ export async function uploadProfilePhoto(input: {
     .update({ profile_photo_path: result.path })
     .eq("id", true);
   if (error) {
+    const admin = createAdminClient();
+    await deleteStorageObjectIfUnreferenced(admin, result.path);
     return { ok: false, message: "Photo uploaded, but saving failed. Please try again." };
   }
 
+  if (input.replacedPath && input.replacedPath !== result.path) {
+    await deleteStorageObjectIfUnreferenced(createAdminClient(), input.replacedPath);
+  }
+
   revalidatePublicPages();
+  revalidatePath("/admin/settings");
   return {
     ok: true,
     message: "Profile photo updated.",
@@ -135,7 +147,7 @@ export async function uploadHomeArtwork(input: {
     file: input.file,
     slot: "homeArtwork",
     folder: "home",
-    baseName: "home-artwork",
+    baseName: `home-artwork-${randomUUID()}`,
     replacedPath: input.replacedPath,
   });
   if (!result.ok || !result.path) {
@@ -148,10 +160,17 @@ export async function uploadHomeArtwork(input: {
     .update({ home_artwork_path: result.path })
     .eq("id", true);
   if (error) {
+    const admin = createAdminClient();
+    await deleteStorageObjectIfUnreferenced(admin, result.path);
     return { ok: false, message: "Artwork uploaded, but saving failed. Please try again." };
   }
 
+  if (input.replacedPath && input.replacedPath !== result.path) {
+    await deleteStorageObjectIfUnreferenced(createAdminClient(), input.replacedPath);
+  }
+
   revalidatePublicPages();
+  revalidatePath("/admin/settings");
   return {
     ok: true,
     message: "Home artwork updated.",

@@ -24,7 +24,7 @@ export default async function AdminLayout({
   if (!user) redirect("/admin/login");
 
   return (
-    <div className="admin-shell">
+    <div className="admin-shell admin-layout">
       <AdminNav userEmail={user.email ?? ""} />
       <div className="admin-main">{children}</div>
     </div>
