@@ -4,19 +4,45 @@
   var toggle = document.getElementById("nav-toggle");
   var links = document.getElementById("nav-links");
 
+  function setMenuOpen(isOpen) {
+    if (!toggle || !links) return;
+    links.classList.toggle("is-open", isOpen);
+    toggle.setAttribute("aria-expanded", String(isOpen));
+    toggle.setAttribute("aria-label", isOpen ? "Close menu" : "Open menu");
+  }
+
   if (toggle && links) {
     toggle.addEventListener("click", function () {
-      var isOpen = links.classList.toggle("is-open");
-      toggle.setAttribute("aria-expanded", String(isOpen));
-      toggle.setAttribute("aria-label", isOpen ? "Close menu" : "Open menu");
+      setMenuOpen(toggle.getAttribute("aria-expanded") !== "true");
     });
     links.addEventListener("click", function (event) {
-      if (event.target.closest("a")) {
-        links.classList.remove("is-open");
-        toggle.setAttribute("aria-expanded", "false");
-        toggle.setAttribute("aria-label", "Open menu");
-      }
+      if (event.target.closest("a")) setMenuOpen(false);
     });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") setMenuOpen(false);
+    });
+    document.addEventListener("click", function (event) {
+      if (!links.contains(event.target) && !toggle.contains(event.target)) setMenuOpen(false);
+    });
+  }
+
+  var revealItems = document.querySelectorAll("main > section:not(.home-hero) .container");
+  revealItems.forEach(function (item) { item.classList.add("reveal"); });
+  if (
+    revealItems.length &&
+    "IntersectionObserver" in window &&
+    !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    document.documentElement.classList.add("motion-ready");
+    var revealObserver = new IntersectionObserver(function (entries, observer) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12 });
+    revealItems.forEach(function (item) { revealObserver.observe(item); });
   }
 
   document.querySelectorAll("[data-year]").forEach(function (item) {
@@ -39,19 +65,19 @@
       if (!form.reportValidity()) return;
 
       var data = new FormData(form);
-      var selectedTopic = topicSelect && topicSelect.selectedIndex > 0
+      var selectedTopic = topicSelect && topicSelect.value
         ? topicSelect.options[topicSelect.selectedIndex].text
-        : "General advice";
+        : "General financial priorities";
       var subject = "Consultation request: " + selectedTopic;
       var body = [
         "Hello Engr. Jun,",
         "",
-        "I'd like to request a consultation.",
+        "I would like to request a private consultation.",
         "",
-        "Name: " + data.get("name"),
+        "Full name: " + data.get("name"),
         "Email: " + data.get("email"),
         "Phone: " + (data.get("phone") || "Not provided"),
-        "Topic: " + selectedTopic,
+        "Topic of interest: " + selectedTopic,
         "Preferred contact time: " + (data.get("time") || "Not specified"),
         "",
         "Message:",
@@ -59,13 +85,13 @@
       ].join("\n");
       var mailto = "mailto:junesma2020@gmail.com?subject=" + encodeURIComponent(subject) +
         "&body=" + encodeURIComponent(body);
+      var status = document.getElementById("form-status");
 
-      window.location.href = mailto;
-      var confirmation = document.getElementById("form-success");
-      if (confirmation) {
-        confirmation.innerHTML = "Your email app should open with the request ready to send. If it doesn't, email <a href=\"mailto:junesma2020@gmail.com\">junesma2020@gmail.com</a> or call <a href=\"tel:+639980770277\">0998 077 0277</a>.";
-        confirmation.classList.add("is-shown");
+      if (status) {
+        status.textContent = "Your email app should open with a draft. Review and send it to make your request. If it does not open, call 0998 077 0277 or email junesma2020@gmail.com.";
+        status.classList.add("is-visible");
       }
+      window.location.href = mailto;
     });
   }
 })();

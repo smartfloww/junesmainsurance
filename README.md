@@ -27,8 +27,10 @@ python3 -m http.server 8000
 
 Then visit `http://localhost:8000`.
 
-Editorial photography loads from external URLs. The advisor portrait is stored
-at `assets/img/jun-esma-headshot.jpg`.
+All page imagery is local. The advisor portrait is stored at
+`assets/img/jun-esma-headshot.jpg`. The sunset illustration at
+`assets/img/sunset-editorial.svg` is a locally created placeholder because a
+sunset or group photograph was not present in the project assets.
 
 ## Consultation form
 
@@ -39,7 +41,7 @@ relevant topic on the consultation page.
 
 ## Styling and behavior
 
-- `css/styles.css` defines a responsive palette of softened blue, muted yellow
-  and cool neutrals with Arial typography.
+- `css/styles.css` defines the responsive editorial layout, using warm paper,
+  ink navy and restrained brass accents with system serif and sans-serif fonts.
 - `js/main.js` handles the mobile menu, current year,
   plan-topic preselection and email-draft handoff.
