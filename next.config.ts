@@ -6,6 +6,9 @@ const supabaseHostname = supabaseUrl ? new URL(supabaseUrl).hostname : undefined
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   experimental: {
+    // Use the compiler API for builds; the CLI child process is blocked in
+    // restricted build environments, while the installed TS 5.9 API is present.
+    useTypeScriptCli: false,
     // Support 12 MB images and the blog editor's 100 MB videos, plus multipart overhead.
     serverActions: {
       bodySizeLimit: "101mb",

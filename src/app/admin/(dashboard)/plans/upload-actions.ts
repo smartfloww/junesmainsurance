@@ -6,8 +6,9 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/client";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { NotAuthenticatedError, requireAuthenticatedUser } from "@/lib/auth";
-import { uploadProcessedImage } from "@/lib/media-actions";
+import { deleteStorageObjectIfUnreferenced, uploadProcessedImage } from "@/lib/media-actions";
 import { publicMediaUrl } from "@/lib/supabase/storage";
 import { slugify } from "@/lib/slug";
 
@@ -68,12 +69,17 @@ export async function uploadPlanHeroImage(input: {
 
     if (error) {
       console.error("hero path update failed:", error.message);
+      await deleteStorageObjectIfUnreferenced(createAdminClient(), result.path);
       return {
         ok: false,
         error: "The image uploaded, but the plan could not be updated. Try saving again.",
       };
     }
     revalidatePath("/admin/plans");
+  }
+
+  if (input.replacedPath && input.replacedPath !== result.path) {
+    await deleteStorageObjectIfUnreferenced(createAdminClient(), input.replacedPath);
   }
 
   return { ok: true, path: result.path, url: publicMediaUrl(result.path) ?? undefined };

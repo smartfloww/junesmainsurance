@@ -40,15 +40,20 @@ export async function deleteStorageObjectIfUnreferenced(
 
   for (const { table, columns } of tables) {
     for (const column of columns) {
-      const { count } = await admin
+      const { count, error } = await admin
         .from(table)
         .select("id", { count: "exact", head: true })
         .eq(column, bucketPath);
+      if (error) {
+        console.error(`media reference check failed for ${table}.${column}:`, error.message);
+        return; // On uncertainty, preserve the storage object.
+      }
       if ((count ?? 0) > 0) return; // still referenced — keep the file
     }
   }
 
-  await admin.storage.from(BUCKET_NAME).remove([bucketPath]);
+  const { error } = await admin.storage.from(BUCKET_NAME).remove([bucketPath]);
+  if (error) console.error("unreferenced media cleanup failed:", error.message);
 }
 
 /**

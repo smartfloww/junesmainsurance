@@ -21,7 +21,7 @@ async function assertAuthenticatedUser() {
 
 export async function updateConsultationStatus(
   requestId: string,
-  status: ConsultationStatus
+  status: Exclude<ConsultationStatus, "New">
 ): Promise<{ ok: boolean; message: string }> {
   try {
     await assertAuthenticatedUser();
@@ -29,19 +29,32 @@ export async function updateConsultationStatus(
     return { ok: false, message: "You are not authorized to update requests." };
   }
 
-  if (!["New", "Contacted", "Cancelled"].includes(status)) {
+  if (status !== "Contacted" && status !== "Cancelled") {
     return { ok: false, message: "Invalid status." };
+  }
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) {
+    return { ok: false, message: "Invalid consultation request." };
   }
 
   const supabase = await createClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("consultation_requests")
     .update({ status })
-    .eq("id", requestId);
+    .eq("id", requestId)
+    .eq("status", "New")
+    .select("id")
+    .maybeSingle();
 
   if (error) {
     console.error("status update failed:", error.message);
     return { ok: false, message: "Could not update the status. Please try again." };
+  }
+
+  if (!data) {
+    return {
+      ok: false,
+      message: "This request has already been finalized or no longer exists. Refresh the page to see its current status.",
+    };
   }
 
   revalidatePath("/admin/consultations");

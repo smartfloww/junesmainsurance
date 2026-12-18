@@ -118,6 +118,25 @@ create index plans_is_featured_idx on public.plans (is_featured) where is_featur
 create index plan_key_points_plan_order_idx on public.plan_key_points (plan_id, display_order);
 create index blog_posts_status_published_at_idx on public.blog_posts (status, published_at desc);
 
+-- A request may be finalized once. The separate additive migration in
+-- supabase/migrations applies the same guard to an existing database safely.
+create function public.prevent_final_consultation_status_change()
+returns trigger
+language plpgsql
+as $$
+begin
+  if old.status in ('Contacted', 'Cancelled') and new.status <> old.status then
+    raise exception 'A finalized consultation request cannot change status.'
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger consultation_requests_final_status
+  before update of status on public.consultation_requests
+  for each row execute function public.prevent_final_consultation_status_change();
+
 -- ---------------------------------------------------------------------------
 -- 3. Helper functions and triggers
 -- ---------------------------------------------------------------------------

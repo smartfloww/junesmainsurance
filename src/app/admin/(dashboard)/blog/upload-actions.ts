@@ -4,8 +4,9 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/client";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { NotAuthenticatedError, requireAuthenticatedUser } from "@/lib/auth";
-import { uploadBlogVideo, uploadProcessedImage } from "@/lib/media-actions";
+import { deleteStorageObjectIfUnreferenced, uploadBlogVideo, uploadProcessedImage } from "@/lib/media-actions";
 import { publicMediaUrl } from "@/lib/supabase/storage";
 
 export interface BlogMediaResult {
@@ -27,7 +28,8 @@ async function assertAuthenticatedUser() {
 async function finishUpload(
   postId: string | null,
   column: "cover_image_path" | "media_path",
-  result: { ok: boolean; path?: string; error?: string }
+  result: { ok: boolean; path?: string; error?: string },
+  replacedPath: string | null
 ): Promise<BlogMediaResult> {
   if (!result.ok || !result.path) {
     return { ok: false, error: result.error ?? "The file could not be uploaded." };
@@ -43,11 +45,16 @@ async function finishUpload(
       .eq("id", postId);
     if (error) {
       console.error(`blog ${column} update failed:`, error.message);
+      await deleteStorageObjectIfUnreferenced(createAdminClient(), result.path);
       return {
         ok: false,
         error: "The file uploaded, but the post could not be updated. Save the post and retry.",
       };
     }
+  }
+
+  if (replacedPath && replacedPath !== result.path) {
+    await deleteStorageObjectIfUnreferenced(createAdminClient(), replacedPath);
   }
 
   return { ok: true, path: result.path, url: publicMediaUrl(result.path) ?? undefined };
@@ -73,7 +80,7 @@ export async function uploadBlogCoverImage(input: {
     baseName,
     replacedPath: input.replacedPath,
   });
-  return finishUpload(input.postId, "cover_image_path", result);
+  return finishUpload(input.postId, "cover_image_path", result, input.replacedPath);
 }
 
 export async function uploadBlogContentImage(input: {
@@ -96,7 +103,7 @@ export async function uploadBlogContentImage(input: {
     baseName,
     replacedPath: input.replacedPath,
   });
-  return finishUpload(input.postId, "media_path", result);
+  return finishUpload(input.postId, "media_path", result, input.replacedPath);
 }
 
 export async function uploadBlogMediaVideo(input: {
@@ -116,5 +123,5 @@ export async function uploadBlogMediaVideo(input: {
     baseName,
     replacedPath: input.replacedPath,
   });
-  return finishUpload(input.postId, "media_path", result);
+  return finishUpload(input.postId, "media_path", result, input.replacedPath);
 }

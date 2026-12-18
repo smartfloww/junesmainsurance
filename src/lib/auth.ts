@@ -1,5 +1,5 @@
 // Server-side authentication guard for privileged actions.
-// Any valid Supabase Auth user can access the dashboard and its operations.
+// Every valid Supabase Auth user can use the dashboard and its operations.
 
 import "server-only";
 

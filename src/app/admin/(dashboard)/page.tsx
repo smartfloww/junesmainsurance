@@ -11,18 +11,23 @@ export const dynamic = "force-dynamic";
 export default async function AdminHomePage() {
   const supabase = await createClient();
 
-  const [{ data: requests }, { count: newCount }] = await Promise.all([
-    supabase.from("consultation_requests").select("id", { count: "exact", head: false }),
+  const [totalRequests, newRequests, contactedRequests, cancelledRequests] = await Promise.all([
+    supabase.from("consultation_requests").select("id", { count: "exact", head: true }),
     supabase
       .from("consultation_requests")
       .select("id", { count: "exact", head: true })
       .eq("status", "New"),
+    supabase.from("consultation_requests").select("id", { count: "exact", head: true }).eq("status", "Contacted"),
+    supabase.from("consultation_requests").select("id", { count: "exact", head: true }).eq("status", "Cancelled"),
   ]);
 
-  const [{ count: planCount }, { count: postCount }] = await Promise.all([
-    supabase.from("plans").select("id", { count: "exact", head: true }),
-    supabase.from("blog_posts").select("id", { count: "exact", head: true }),
+  const [planCount, publishedPosts, draftPosts, recentRequests] = await Promise.all([
+    supabase.from("plans").select("id", { count: "exact", head: true }).eq("is_published", true),
+    supabase.from("blog_posts").select("id", { count: "exact", head: true }).eq("status", "published"),
+    supabase.from("blog_posts").select("id", { count: "exact", head: true }).eq("status", "draft"),
+    supabase.from("consultation_requests").select("id, full_name, status, created_at").order("created_at", { ascending: false }).limit(5),
   ]);
+  const queryFailed = [totalRequests, newRequests, contactedRequests, cancelledRequests, planCount, publishedPosts, draftPosts, recentRequests].some((result) => result.error);
 
   return (
     <>
@@ -30,23 +35,60 @@ export default async function AdminHomePage() {
         <h1>Dashboard</h1>
       </div>
 
+      {queryFailed ? (
+        <p className="notice notice-error" role="alert">Some dashboard data could not be loaded. Refresh the page or check the database connection.</p>
+      ) : null}
+
       <div className="stat-grid">
         <div className="stat-card">
-          <strong>{newCount ?? 0}</strong>
+          <strong>{newRequests.count ?? "—"}</strong>
           <span>New requests</span>
         </div>
         <div className="stat-card">
-          <strong>{requests?.length ?? 0}</strong>
+          <strong>{contactedRequests.count ?? "—"}</strong>
+          <span>Contacted</span>
+        </div>
+        <div className="stat-card">
+          <strong>{cancelledRequests.count ?? "—"}</strong>
+          <span>Cancelled</span>
+        </div>
+        <div className="stat-card">
+          <strong>{totalRequests.count ?? "—"}</strong>
           <span>Total requests</span>
         </div>
         <div className="stat-card">
-          <strong>{planCount ?? 0}</strong>
-          <span>Plans</span>
+          <strong>{planCount.count ?? "—"}</strong>
+          <span>Available plans</span>
         </div>
         <div className="stat-card">
-          <strong>{postCount ?? 0}</strong>
-          <span>Blog posts</span>
+          <strong>{publishedPosts.count ?? "—"}</strong>
+          <span>Published posts</span>
         </div>
+        <div className="stat-card">
+          <strong>{draftPosts.count ?? "—"}</strong>
+          <span>Draft posts</span>
+        </div>
+      </div>
+
+      <div className="admin-card">
+        <h2>Recent consultation requests</h2>
+        {recentRequests.error ? (
+          <p className="admin-empty">Recent requests are temporarily unavailable.</p>
+        ) : recentRequests.data?.length ? (
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead><tr><th>Name</th><th>Received</th><th>Status</th><th></th></tr></thead>
+              <tbody>{recentRequests.data.map((request) => (
+                <tr key={request.id}>
+                  <td>{request.full_name}</td>
+                  <td>{new Date(request.created_at).toLocaleDateString("en-PH", { year: "numeric", month: "short", day: "numeric" })}</td>
+                  <td><span className={`badge ${request.status === "New" ? "badge-new" : request.status === "Contacted" ? "badge-contacted" : "badge-cancelled"}`}>{request.status}</span></td>
+                  <td><Link className="text-link" href={`/admin/consultations?status=${encodeURIComponent(request.status)}`}>View</Link></td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        ) : <p className="admin-empty">No consultation requests have been submitted yet.</p>}
       </div>
 
       <div className="admin-card">

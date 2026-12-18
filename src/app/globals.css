@@ -427,7 +427,15 @@ html.motion-ready .reveal.is-visible { opacity: 1; transform: none; }
 .badge-cancelled { background: #f1e4e4; color: #8a3535; }
 .badge-published { background: #e7efe7; color: #2f5c2f; }
 .badge-draft { background: #e8e9ec; color: #4a5261; }
-.status-select { min-height: 36px; padding: 6px 10px; border: 1px solid #b9bcb9; background: var(--white); font-size: .8rem; }
+.consultation-actions { display: flex; flex-wrap: wrap; gap: 7px; min-width: 155px; }
+.confirm-backdrop { position: fixed; z-index: 50; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(12, 24, 32, .62); backdrop-filter: blur(3px); }
+.confirm-dialog { width: min(460px, 100%); padding: clamp(24px, 5vw, 38px); border: 1px solid #dedbd1; background: var(--white); box-shadow: 0 24px 80px rgba(8, 18, 24, .25); animation: confirm-in .16s ease-out both; }
+.confirm-kicker { display: block; margin-bottom: 12px; color: var(--brass-deep); font-size: .68rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.confirm-dialog h2 { margin-bottom: 12px; font-size: clamp(1.45rem, 4vw, 1.8rem); }
+.confirm-dialog p { color: var(--muted); font-size: .93rem; }
+.confirm-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+.confirm-actions button:disabled { opacity: .65; cursor: wait; }
+@keyframes confirm-in { from { opacity: 0; transform: translateY(8px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
 .admin-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .admin-form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
 .admin-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 22px; }

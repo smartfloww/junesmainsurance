@@ -1,11 +1,11 @@
 // Consultation requests management: statistics, a filterable table of every
-// request, and per-request status changes. RLS only lets authenticated users
+// request, and per-request status changes. RLS only lets signed-in users
 // see this data.
 
 import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/client";
 import type { ConsultationStatus } from "@/lib/types";
-import StatusSelect from "./StatusSelect";
+import ConsultationActions from "./ConsultationActions";
 
 export const metadata: Metadata = { title: "Consultation Requests" };
 export const dynamic = "force-dynamic";
@@ -36,7 +36,7 @@ export default async function ConsultationsPage({
   const activeStatus =
     status && STATUSES.includes(status as ConsultationStatus)
       ? (status as ConsultationStatus)
-      : undefined;
+      : "New";
 
   const supabase = await createClient();
 
@@ -44,7 +44,7 @@ export default async function ConsultationsPage({
     .from("consultation_requests")
     .select("*")
     .order("created_at", { ascending: false });
-  if (activeStatus) query = query.eq("status", activeStatus);
+  query = query.eq("status", activeStatus);
 
   const [requestsResult, totalResult, newResult, contactedResult, cancelledResult] =
     await Promise.all([
@@ -65,6 +65,7 @@ export default async function ConsultationsPage({
     ]);
 
   const requests = requestsResult.data ?? [];
+  const countsFailed = [totalResult, newResult, contactedResult, cancelledResult].some((result) => result.error);
 
   return (
     <>
@@ -74,35 +75,36 @@ export default async function ConsultationsPage({
 
       <div className="stat-grid">
         <div className="stat-card">
-          <strong>{totalResult.count ?? 0}</strong>
+          <strong>{totalResult.error ? "—" : totalResult.count ?? 0}</strong>
           <span>Total requests</span>
         </div>
         <div className="stat-card">
-          <strong>{newResult.count ?? 0}</strong>
+          <strong>{newResult.error ? "—" : newResult.count ?? 0}</strong>
           <span>New</span>
         </div>
         <div className="stat-card">
-          <strong>{contactedResult.count ?? 0}</strong>
+          <strong>{contactedResult.error ? "—" : contactedResult.count ?? 0}</strong>
           <span>Contacted</span>
         </div>
         <div className="stat-card">
-          <strong>{cancelledResult.count ?? 0}</strong>
+          <strong>{cancelledResult.error ? "—" : cancelledResult.count ?? 0}</strong>
           <span>Cancelled</span>
         </div>
       </div>
 
       <div className="admin-card">
+        {countsFailed || requestsResult.error ? (
+          <p className="notice notice-error" role="alert">
+            {requestsResult.error
+              ? "Consultation requests could not be loaded. Refresh the page or check the database connection."
+              : "Some request counts could not be loaded. Refresh the page or check the database connection."}
+          </p>
+        ) : null}
         <div className="admin-header" style={{ marginBottom: 14 }}>
           <h2 style={{ margin: 0, fontSize: "1.2rem" }}>
-            {activeStatus ? `${activeStatus} requests` : "All requests"}
+            {activeStatus} requests
           </h2>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <a
-              className={`button button-small ${activeStatus ? "button-secondary" : "button-primary"}`}
-              href="/admin/consultations"
-            >
-              All
-            </a>
             {STATUSES.map((s) => (
               <a
                 key={s}
@@ -115,7 +117,7 @@ export default async function ConsultationsPage({
           </div>
         </div>
 
-        {requests.length === 0 ? (
+        {requestsResult.error ? null : requests.length === 0 ? (
           <p className="admin-empty">
             No consultation requests{activeStatus ? ` with status "${activeStatus}"` : ""} yet.
             When someone submits the Book form, their request appears here.
@@ -150,7 +152,13 @@ export default async function ConsultationsPage({
                     </td>
                     <td style={{ maxWidth: 320 }}>{request.purpose_of_insurance}</td>
                     <td>
-                      <StatusSelect requestId={request.id} current={request.status} />
+                      {request.status === "New" ? (
+                        <ConsultationActions requestId={request.id} />
+                      ) : (
+                        <span className={`badge ${request.status === "Contacted" ? "badge-contacted" : "badge-cancelled"}`}>
+                          {request.status} · Final
+                        </span>
+                      )}
                     </td>
                   </tr>
                 ))}
