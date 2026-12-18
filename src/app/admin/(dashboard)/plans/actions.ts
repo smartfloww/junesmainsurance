@@ -50,6 +50,7 @@ export interface PlanInput {
   is_published: boolean;
   display_order: number;
   slug?: string;
+  hero_image_path?: string | null;
 }
 
 export async function createPlan(input: PlanInput): Promise<ActionResult> {
@@ -79,6 +80,7 @@ export async function createPlan(input: PlanInput): Promise<ActionResult> {
       is_featured: input.is_featured,
       is_published: input.is_published,
       display_order: input.display_order,
+      hero_image_path: input.hero_image_path ?? null,
     })
     .select("id, slug")
     .single();

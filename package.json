@@ -4,7 +4,7 @@
   "private": true,
   "description": "Production Next.js website for Engr. Jun Esma, Financial Adviser, with a Supabase-backed admin dashboard.",
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev --webpack",
     "build": "next build",
     "start": "next start --port ${PORT:-3000}",
     "upload:media": "node --env-file=.env.local scripts/upload-media.mjs",

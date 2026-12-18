@@ -13,7 +13,7 @@ import {
   uploadBlogCoverImage,
   uploadBlogMediaVideo,
 } from "../upload-actions";
-import { IMAGE_ACCEPT, VIDEO_ACCEPT } from "@/lib/media";
+import { IMAGE_ACCEPT, IMAGE_MAX_BYTES, VIDEO_ACCEPT, VIDEO_MAX_BYTES } from "@/lib/media";
 
 interface PostDraft {
   id: string;
@@ -58,51 +58,72 @@ export default function BlogEditor({
 
   async function handleCoverUpload(file: File) {
     setUploadError(null);
+    if (file.size > IMAGE_MAX_BYTES) {
+      setUploadError(`That image is ${(file.size / 1024 / 1024).toFixed(1)} MB. The limit is 12 MB.`);
+      return;
+    }
     setUploading("cover");
     setProgress(20);
-    const result = await uploadBlogCoverImage({
-      file,
-      postId: postId || null,
-      heading,
-      replacedPath: coverPath,
-    });
-    setProgress(100);
-    if (result.ok && result.path) {
-      setCoverPath(result.path);
-      setCoverPreview(result.url ?? null);
-    } else {
-      setUploadError(result.error ?? "The cover image could not be uploaded.");
+    try {
+      const result = await uploadBlogCoverImage({
+        file,
+        postId: postId || null,
+        heading,
+        replacedPath: coverPath,
+      });
+      if (result.ok && result.path) {
+        setCoverPath(result.path);
+        setCoverPreview(result.url ?? null);
+      } else {
+        setUploadError(result.error ?? "The cover image could not be uploaded.");
+      }
+    } catch {
+      setUploadError("The cover image upload was interrupted. Please try again.");
+    } finally {
+      setProgress(100);
+      setUploading(null);
+      setTimeout(() => setProgress(0), 600);
     }
-    setUploading(null);
-    setTimeout(() => setProgress(0), 600);
   }
 
   async function handleMediaUpload(file: File) {
     setUploadError(null);
+    const nextType = file.type.startsWith("video/") ? "video" : "image";
+    const maxBytes = nextType === "video" ? VIDEO_MAX_BYTES : IMAGE_MAX_BYTES;
+    if (file.size > maxBytes) {
+      setUploadError(
+        `That ${nextType} is ${(file.size / 1024 / 1024).toFixed(1)} MB. The limit is ${nextType === "video" ? "100 MB" : "12 MB"}.`
+      );
+      return;
+    }
     setUploading("media");
     setProgress(20);
-    const nextType = file.type.startsWith("video/") ? "video" : "image";
 
-    const result =
-      nextType === "video"
-        ? await uploadBlogMediaVideo({ file, postId: postId || null, replacedPath: mediaPath })
-        : await uploadBlogContentImage({
-            file,
-            postId: postId || null,
-            heading,
-            replacedPath: mediaPath,
-          });
+    try {
+      const result =
+        nextType === "video"
+          ? await uploadBlogMediaVideo({ file, postId: postId || null, replacedPath: mediaPath })
+          : await uploadBlogContentImage({
+              file,
+              postId: postId || null,
+              heading,
+              replacedPath: mediaPath,
+            });
 
-    setProgress(100);
-    if (result.ok && result.path) {
-      setMediaPath(result.path);
-      setMediaType(nextType);
-      setMediaPreview(result.url ?? null);
-    } else {
-      setUploadError(result.error ?? "The media file could not be uploaded.");
+      if (result.ok && result.path) {
+        setMediaPath(result.path);
+        setMediaType(nextType);
+        setMediaPreview(result.url ?? null);
+      } else {
+        setUploadError(result.error ?? "The media file could not be uploaded.");
+      }
+    } catch {
+      setUploadError(`The ${nextType} upload was interrupted. Please try again.`);
+    } finally {
+      setProgress(100);
+      setUploading(null);
+      setTimeout(() => setProgress(0), 600);
     }
-    setUploading(null);
-    setTimeout(() => setProgress(0), 600);
   }
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -210,7 +231,7 @@ export default function BlogEditor({
         <h2>Cover image</h2>
         <p className="admin-card-sub">
           Landscape (16:9). Automatically resized, cropped and converted to WebP. Required
-          before publishing.
+          before publishing. JPG, PNG, WebP or AVIF, up to 12 MB.
         </p>
         <div className="upload-box">
           {coverPath && coverUrl ? (
@@ -228,6 +249,7 @@ export default function BlogEditor({
             onChange={(e) => {
               const file = e.target.files?.[0];
               if (file) handleCoverUpload(file);
+              e.currentTarget.value = "";
             }}
           />
           {uploading === "cover" ? <small>Uploading cover image…</small> : null}
@@ -238,7 +260,8 @@ export default function BlogEditor({
         <h2>Media block</h2>
         <p className="admin-card-sub">
           Exactly one media block per post — an image or a video. Uploading a new file
-          replaces the existing one.
+          replaces the existing one. Images can be up to 12 MB; MP4/WebM videos can be up
+          to 100 MB.
         </p>
 
         {mediaPath && mediaUrl ? (
@@ -277,6 +300,7 @@ export default function BlogEditor({
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     if (file) handleMediaUpload(file);
+                    e.currentTarget.value = "";
                   }}
                 />
               </div>
@@ -290,6 +314,7 @@ export default function BlogEditor({
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     if (file) handleMediaUpload(file);
+                    e.currentTarget.value = "";
                   }}
                 />
               </div>
@@ -322,7 +347,7 @@ export default function BlogEditor({
           <span style={{ width: `${progress}%` }} />
         </div>
       ) : null}
-      {uploadError ? <p className="notice notice-error">{uploadError}</p> : null}
+      {uploadError ? <p className="notice notice-error" role="alert">{uploadError}</p> : null}
 
       <div className="admin-actions">
         <button className="button button-primary" type="submit" disabled={pending}>

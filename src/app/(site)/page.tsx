@@ -89,6 +89,7 @@ export default async function HomePage() {
                 alt="Illustrative artwork about planning for what matters most"
                 width={720}
                 height={860}
+                loading="eager"
                 sizes="(max-width: 680px) 88vw, (max-width: 900px) 40vw, 520px"
               />
             ) : (

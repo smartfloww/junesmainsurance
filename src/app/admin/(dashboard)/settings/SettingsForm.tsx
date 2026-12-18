@@ -11,7 +11,7 @@ import {
   uploadProfilePhoto,
   type SettingsInput,
 } from "./actions";
-import { IMAGE_ACCEPT } from "@/lib/media";
+import { IMAGE_ACCEPT, IMAGE_MAX_BYTES } from "@/lib/media";
 
 interface InitialSettings extends SettingsInput {
   profile_photo_path: string | null;
@@ -66,44 +66,62 @@ export default function SettingsForm({
 
   async function handleProfileUpload(file: File) {
     setUploadError(null);
+    if (file.size > IMAGE_MAX_BYTES) {
+      setUploadError(`That image is ${(file.size / 1024 / 1024).toFixed(1)} MB. Choose an image within the 12 MB limit.`);
+      return;
+    }
     const previousUrl = profileUrl;
     const localPreviewUrl = URL.createObjectURL(file);
     setProfileUrl(localPreviewUrl);
     setUploading("profile");
-    const result = await uploadProfilePhoto({ file, replacedPath: profilePath });
-    if (result.ok && result.url) {
-      URL.revokeObjectURL(localPreviewUrl);
-      setProfilePath(result.path ?? profilePath);
-      setProfileUrl(result.url);
-      setMessage({ ok: true, text: result.message });
-      router.refresh();
-    } else {
-      URL.revokeObjectURL(localPreviewUrl);
+    try {
+      const result = await uploadProfilePhoto({ file, replacedPath: profilePath });
+      if (result.ok && result.url) {
+        setProfilePath(result.path ?? profilePath);
+        setProfileUrl(result.url);
+        setMessage({ ok: true, text: result.message });
+        router.refresh();
+      } else {
+        setProfileUrl(previousUrl);
+        setUploadError(result.message);
+      }
+    } catch {
       setProfileUrl(previousUrl);
-      setUploadError(result.message);
+      setUploadError("The photo upload was interrupted. Please try again.");
+    } finally {
+      URL.revokeObjectURL(localPreviewUrl);
+      setUploading(null);
     }
-    setUploading(null);
   }
 
   async function handleArtworkUpload(file: File) {
     setUploadError(null);
+    if (file.size > IMAGE_MAX_BYTES) {
+      setUploadError(`That image is ${(file.size / 1024 / 1024).toFixed(1)} MB. Choose an image within the 12 MB limit.`);
+      return;
+    }
     const previousUrl = artworkUrl;
     const localPreviewUrl = URL.createObjectURL(file);
     setArtworkUrl(localPreviewUrl);
     setUploading("artwork");
-    const result = await uploadHomeArtwork({ file, replacedPath: artworkPath });
-    if (result.ok && result.url) {
-      URL.revokeObjectURL(localPreviewUrl);
-      setArtworkPath(result.path ?? artworkPath);
-      setArtworkUrl(result.url);
-      setMessage({ ok: true, text: result.message });
-      router.refresh();
-    } else {
-      URL.revokeObjectURL(localPreviewUrl);
+    try {
+      const result = await uploadHomeArtwork({ file, replacedPath: artworkPath });
+      if (result.ok && result.url) {
+        setArtworkPath(result.path ?? artworkPath);
+        setArtworkUrl(result.url);
+        setMessage({ ok: true, text: result.message });
+        router.refresh();
+      } else {
+        setArtworkUrl(previousUrl);
+        setUploadError(result.message);
+      }
+    } catch {
       setArtworkUrl(previousUrl);
-      setUploadError(result.message);
+      setUploadError("The artwork upload was interrupted. Please try again.");
+    } finally {
+      URL.revokeObjectURL(localPreviewUrl);
+      setUploading(null);
     }
-    setUploading(null);
   }
 
   return (
@@ -113,7 +131,7 @@ export default function SettingsForm({
           {message.text}
         </p>
       ) : null}
-      {uploadError ? <p className="notice notice-error">{uploadError}</p> : null}
+      {uploadError ? <p className="notice notice-error" role="alert">{uploadError}</p> : null}
 
       <div className="admin-card">
         <h2>Profile photo</h2>
@@ -149,7 +167,7 @@ export default function SettingsForm({
               e.currentTarget.value = "";
             }}
             />
-            <small>Choose a JPG, PNG, WebP or AVIF image. The preview updates as soon as you select it.</small>
+            <small>JPG, PNG, WebP or AVIF · Up to 12 MB. The preview updates as soon as you select an image.</small>
           </div>
         </div>
       </div>
@@ -188,7 +206,7 @@ export default function SettingsForm({
               e.currentTarget.value = "";
             }}
             />
-            <small>Choose a JPG, PNG, WebP or AVIF image. The preview updates as soon as you select it.</small>
+            <small>JPG, PNG, WebP or AVIF · Up to 12 MB. The preview updates as soon as you select an image.</small>
           </div>
         </div>
       </div>

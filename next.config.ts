@@ -5,6 +5,12 @@ const supabaseHostname = supabaseUrl ? new URL(supabaseUrl).hostname : undefined
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  experimental: {
+    // Support 12 MB images and the blog editor's 100 MB videos, plus multipart overhead.
+    serverActions: {
+      bodySizeLimit: "101mb",
+    },
+  },
   images: {
     // Website media is served from Supabase Storage (public bucket "website-media").
     // Read the host from .env.local so it matches the configured Supabase project.

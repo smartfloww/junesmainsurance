@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { createPlan, savePlanKeyPoints, updatePlan, type PlanInput } from "../actions";
 import { uploadPlanHeroImage } from "../upload-actions";
-import { FULL_DESCRIPTION_MAX_WORDS, IMAGE_ACCEPT } from "@/lib/media";
+import { FULL_DESCRIPTION_MAX_WORDS, IMAGE_ACCEPT, IMAGE_MAX_BYTES } from "@/lib/media";
 
 interface PlanDraft {
   id: string;
@@ -87,6 +87,10 @@ export default function PlanEditor({
 
   async function handleHeroUpload(file: File) {
     setUploadError(null);
+    if (file.size > IMAGE_MAX_BYTES) {
+      setUploadError(`That image is ${(file.size / 1024 / 1024).toFixed(1)} MB. The limit is 12 MB.`);
+      return;
+    }
     setUploadProgress(10);
     setUploading(true);
     try {
@@ -114,7 +118,7 @@ export default function PlanEditor({
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || uploading) return;
 
     const input: PlanInput = {
       heading,
@@ -126,6 +130,7 @@ export default function PlanEditor({
       is_published: isPublished,
       display_order: displayOrder,
       slug: plan.slug,
+      hero_image_path: isNew ? heroPath : undefined,
     };
 
     startTransition(async () => {
@@ -159,21 +164,6 @@ export default function PlanEditor({
       setMessage({ ok: savedOk, text: savedMessage });
 
       if (savedOk) {
-        // If a hero image was chosen before the plan existed, upload it now.
-        const file = fileInputRef.current?.files?.[0];
-        if (file && !heroPath) {
-          const uploadResult = await uploadPlanHeroImage({
-            file,
-            planId: savedId,
-            heading,
-            replacedPath: null,
-          });
-          if (uploadResult.ok && uploadResult.path) {
-            setHeroPath(uploadResult.path);
-            if (fileInputRef.current) fileInputRef.current.value = "";
-          }
-        }
-
         router.push(`/admin/plans/${savedId}`);
         router.refresh();
       }
@@ -338,6 +328,7 @@ export default function PlanEditor({
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (file) handleHeroUpload(file);
+                e.currentTarget.value = "";
               }}
               disabled={uploading}
             />
@@ -348,7 +339,7 @@ export default function PlanEditor({
             </div>
           ) : null}
           {uploading ? <small>Processing image…</small> : null}
-          {uploadError ? <small className="field-error">{uploadError}</small> : null}
+          {uploadError ? <small className="field-error" role="alert">{uploadError}</small> : null}
           <small className="word-count">JPG, PNG, WebP or AVIF, up to 12 MB.</small>
         </div>
       </div>
@@ -435,7 +426,7 @@ export default function PlanEditor({
       </div>
 
       <div className="admin-actions">
-        <button className="button button-primary" type="submit" disabled={pending}>
+        <button className="button button-primary" type="submit" disabled={pending || uploading}>
           {pending ? "Saving…" : isNew ? "Create plan" : "Save changes"}
         </button>
         <Link className="button button-secondary" href="/admin/plans">

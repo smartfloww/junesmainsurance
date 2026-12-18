@@ -11,6 +11,7 @@ import {
   ACCEPTED_IMAGE_TYPES,
   IMAGE_MAX_BYTES,
   IMAGE_SLOTS,
+  VIDEO_MAX_BYTES,
   type ImageSlotName,
 } from "@/lib/media";
 
@@ -40,7 +41,7 @@ export function validateVideoFile(file: File): string | null {
   if (["video/mp4", "video/webm"].includes(file.type) === false) {
     return "Unsupported video format. Please upload an MP4 or WebM video.";
   }
-  if (file.size > 100 * 1024 * 1024) {
+  if (file.size > VIDEO_MAX_BYTES) {
     return `That video is too large (${(file.size / 1024 / 1024).toFixed(1)} MB). The limit is 100 MB.`;
   }
   if (file.size === 0) {
