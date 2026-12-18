@@ -1,0 +1,337 @@
+"use client";
+
+// Blog editor: fixed post structure — cover image, heading, tagline, opening
+// description, exactly ONE media block (image or video, not both), optional
+// continued writing, and draft/published status.
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { createBlogPost, updateBlogPost, type BlogInput } from "../actions";
+import {
+  uploadBlogContentImage,
+  uploadBlogCoverImage,
+  uploadBlogMediaVideo,
+} from "../upload-actions";
+import { IMAGE_ACCEPT, VIDEO_ACCEPT } from "@/lib/media";
+
+interface PostDraft {
+  id: string;
+  heading: string;
+  tagline: string;
+  opening_description: string;
+  continued_writing: string;
+  media_type: "image" | "video" | null;
+  cover_image_path: string | null;
+  media_path: string | null;
+  status: "draft" | "published";
+}
+
+type UploadKind = "cover" | "media";
+
+export default function BlogEditor({
+  post,
+  isNew,
+}: {
+  post: PostDraft;
+  isNew: boolean;
+}) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [postId, setPostId] = useState(post.id);
+
+  const [heading, setHeading] = useState(post.heading);
+  const [tagline, setTagline] = useState(post.tagline);
+  const [opening, setOpening] = useState(post.opening_description);
+  const [continued, setContinued] = useState(post.continued_writing);
+  const [mediaType, setMediaType] = useState<"image" | "video" | null>(post.media_type);
+  const [status, setStatus] = useState<"draft" | "published">(post.status);
+
+  const [coverPath, setCoverPath] = useState(post.cover_image_path);
+  const [mediaPath, setMediaPath] = useState(post.media_path);
+  const [coverPreview, setCoverPreview] = useState<string | null>(null);
+  const [mediaPreview, setMediaPreview] = useState<string | null>(null);
+  const [uploading, setUploading] = useState<UploadKind | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [progress, setProgress] = useState(0);
+
+  async function handleCoverUpload(file: File) {
+    setUploadError(null);
+    setUploading("cover");
+    setProgress(20);
+    const result = await uploadBlogCoverImage({
+      file,
+      postId: postId || null,
+      heading,
+      replacedPath: coverPath,
+    });
+    setProgress(100);
+    if (result.ok && result.path) {
+      setCoverPath(result.path);
+      setCoverPreview(result.url ?? null);
+    } else {
+      setUploadError(result.error ?? "The cover image could not be uploaded.");
+    }
+    setUploading(null);
+    setTimeout(() => setProgress(0), 600);
+  }
+
+  async function handleMediaUpload(file: File) {
+    setUploadError(null);
+    setUploading("media");
+    setProgress(20);
+    const nextType = file.type.startsWith("video/") ? "video" : "image";
+
+    const result =
+      nextType === "video"
+        ? await uploadBlogMediaVideo({ file, postId: postId || null, replacedPath: mediaPath })
+        : await uploadBlogContentImage({
+            file,
+            postId: postId || null,
+            heading,
+            replacedPath: mediaPath,
+          });
+
+    setProgress(100);
+    if (result.ok && result.path) {
+      setMediaPath(result.path);
+      setMediaType(nextType);
+      setMediaPreview(result.url ?? null);
+    } else {
+      setUploadError(result.error ?? "The media file could not be uploaded.");
+    }
+    setUploading(null);
+    setTimeout(() => setProgress(0), 600);
+  }
+
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+
+    const input: BlogInput = {
+      heading,
+      tagline,
+      opening_description: opening,
+      continued_writing: continued,
+      media_type: mediaType,
+      cover_image_path: coverPath,
+      media_path: mediaPath,
+      status,
+    };
+
+    startTransition(async () => {
+      const result = isNew
+        ? await createBlogPost(input)
+        : await updateBlogPost(postId, input);
+
+      setMessage({ ok: result.ok, text: result.message });
+
+      if (result.ok && result.id) {
+        setPostId(result.id);
+        router.push(`/admin/blog/${result.id}`);
+        router.refresh();
+      }
+    });
+  }
+
+  const coverUrl = coverPreview ?? null;
+  const mediaUrl = mediaPreview ?? null;
+
+  return (
+    <form onSubmit={handleSubmit}>
+      <div className="admin-header">
+        <h1>{isNew ? "Write a post" : `Edit: ${post.heading}`}</h1>
+        <div className="admin-header-actions">
+          <Link className="button button-secondary" href="/admin/blog">
+            Back to posts
+          </Link>
+        </div>
+      </div>
+
+      {message ? (
+        <p className={`notice ${message.ok ? "notice-success" : "notice-error"}`} role="status">
+          {message.text}
+        </p>
+      ) : null}
+
+      <div className="admin-card">
+        <h2>Post details</h2>
+
+        <div className="form-field">
+          <label htmlFor="post-heading">Heading *</label>
+          <input
+            id="post-heading"
+            type="text"
+            required
+            maxLength={150}
+            value={heading}
+            onChange={(e) => setHeading(e.target.value)}
+          />
+        </div>
+        <div className="form-field">
+          <label htmlFor="post-tagline">Tagline *</label>
+          <input
+            id="post-tagline"
+            type="text"
+            required
+            maxLength={180}
+            value={tagline}
+            onChange={(e) => setTagline(e.target.value)}
+            placeholder="One line shown under the heading."
+          />
+        </div>
+        <div className="form-field">
+          <label htmlFor="post-opening">Opening description *</label>
+          <textarea
+            id="post-opening"
+            rows={5}
+            required
+            maxLength={2000}
+            value={opening}
+            onChange={(e) => setOpening(e.target.value)}
+            placeholder="The first paragraphs of the article. Separate paragraphs with a blank line."
+          />
+        </div>
+        <div className="form-field">
+          <label htmlFor="post-status">Status</label>
+          <select
+            id="post-status"
+            value={status}
+            onChange={(e) => setStatus(e.target.value as "draft" | "published")}
+          >
+            <option value="draft">Draft (private)</option>
+            <option value="published">Published (visible on the website)</option>
+          </select>
+        </div>
+      </div>
+
+      <div className="admin-card">
+        <h2>Cover image</h2>
+        <p className="admin-card-sub">
+          Landscape (16:9). Automatically resized, cropped and converted to WebP. Required
+          before publishing.
+        </p>
+        <div className="upload-box">
+          {coverPath && coverUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- admin preview
+            <img className="upload-preview" src={coverUrl} alt="Cover preview" />
+          ) : (
+            <div className="upload-preview" style={{ display: "grid", placeItems: "center", color: "#8a8574", fontSize: ".8rem" }}>
+              No cover image yet
+            </div>
+          )}
+          <input
+            type="file"
+            accept={IMAGE_ACCEPT}
+            disabled={uploading !== null}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) handleCoverUpload(file);
+            }}
+          />
+          {uploading === "cover" ? <small>Uploading cover image…</small> : null}
+        </div>
+      </div>
+
+      <div className="admin-card">
+        <h2>Media block</h2>
+        <p className="admin-card-sub">
+          Exactly one media block per post — an image or a video. Uploading a new file
+          replaces the existing one.
+        </p>
+
+        {mediaPath && mediaUrl ? (
+          <div className="upload-box">
+            {mediaType === "video" ? (
+              <video className="upload-preview" src={mediaUrl} controls preload="metadata" />
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element -- admin preview
+              <img className="upload-preview" src={mediaUrl} alt="Media block preview" />
+            )}
+            <small className="word-count">Current: {mediaPath}</small>
+            <button
+              type="button"
+              className="button button-secondary button-small"
+              onClick={() => {
+                setMediaPath(null);
+                setMediaType(null);
+                setMediaPreview(null);
+                // Note: the file is removed from storage only when the post
+                // is saved (the server clears it when replaced/removed).
+              }}
+            >
+              Remove media block
+            </button>
+          </div>
+        ) : (
+          <div className="upload-box">
+            <div className="admin-form-row">
+              <div className="form-field">
+                <label htmlFor="media-image">Upload an image</label>
+                <input
+                  id="media-image"
+                  type="file"
+                  accept={IMAGE_ACCEPT}
+                  disabled={uploading !== null}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) handleMediaUpload(file);
+                  }}
+                />
+              </div>
+              <div className="form-field">
+                <label htmlFor="media-video">…or a video (MP4/WebM, max 100 MB)</label>
+                <input
+                  id="media-video"
+                  type="file"
+                  accept={VIDEO_ACCEPT}
+                  disabled={uploading !== null}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) handleMediaUpload(file);
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+        {uploading === "media" ? <small>Uploading media…</small> : null}
+      </div>
+
+      <div className="admin-card">
+        <h2>Continued writing (optional)</h2>
+        <p className="admin-card-sub">
+          Text shown after the media block. Leave empty if the post ends at the media
+          block.
+        </p>
+        <div className="form-field">
+          <textarea
+            id="post-continued"
+            rows={8}
+            maxLength={5000}
+            value={continued}
+            onChange={(e) => setContinued(e.target.value)}
+            placeholder="Continue the article here."
+          />
+        </div>
+      </div>
+
+      {progress > 0 ? (
+        <div className="progress-bar" role="status" aria-label="Upload progress" style={{ marginBottom: 18 }}>
+          <span style={{ width: `${progress}%` }} />
+        </div>
+      ) : null}
+      {uploadError ? <p className="notice notice-error">{uploadError}</p> : null}
+
+      <div className="admin-actions">
+        <button className="button button-primary" type="submit" disabled={pending}>
+          {pending ? "Saving…" : isNew ? "Create post" : "Save changes"}
+        </button>
+        <Link className="button button-secondary" href="/admin/blog">
+          Cancel
+        </Link>
+      </div>
+    </form>
+  );
+}

@@ -1,0 +1,26 @@
+import type { NextConfig } from "next";
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabaseHostname = supabaseUrl ? new URL(supabaseUrl).hostname : undefined;
+
+const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  images: {
+    // Website media is served from Supabase Storage (public bucket "website-media").
+    // Read the host from .env.local so it matches the configured Supabase project.
+    // Serve these public assets directly; this avoids the server-side image
+    // optimizer rejecting Supabase's DNS64/NAT64 address in some environments.
+    unoptimized: true,
+    remotePatterns: supabaseHostname
+      ? [
+          {
+            protocol: "https",
+            hostname: supabaseHostname,
+            pathname: "/storage/v1/object/public/website-media/**",
+          },
+        ]
+      : [],
+  },
+};
+
+export default nextConfig;
