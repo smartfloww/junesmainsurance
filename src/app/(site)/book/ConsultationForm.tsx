@@ -5,7 +5,7 @@
 // authoritatively. The submit button is disabled while pending to prevent
 // duplicate submissions.
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { submitConsultationRequest } from "./actions";
 import { consultationFormSchema } from "@/lib/validation";
 
@@ -20,6 +20,8 @@ interface FormState {
 const INITIAL_STATE: FormState = { ok: false, message: "" };
 
 export default function ConsultationForm() {
+  const successDialogRef = useRef<HTMLDialogElement>(null);
+  const [dismissedResetToken, setDismissedResetToken] = useState<number | null>(null);
   const [state, formAction, pending] = useActionState(
     async (_prev: FormState, formData: FormData): Promise<FormState> => {
       const raw = {
@@ -57,8 +59,19 @@ export default function ConsultationForm() {
     INITIAL_STATE
   );
 
+  const successVisible = state.ok && state.resetToken !== dismissedResetToken;
+
+  useEffect(() => {
+    const dialog = successDialogRef.current;
+    if (!dialog) return;
+
+    if (successVisible && !dialog.open) dialog.showModal();
+    if (!successVisible && dialog.open) dialog.close();
+  }, [successVisible]);
+
   return (
-    <form className="consult-form" action={formAction} key={state.resetToken ?? "form"}>
+    <>
+      <form className="consult-form" action={formAction} key={state.resetToken ?? "form"}>
       <div className="field-row">
         <div className="form-field">
           <label htmlFor="cf-name">
@@ -162,7 +175,7 @@ export default function ConsultationForm() {
         </p>
       </div>
 
-      {state.message ? (
+      {state.message && !state.ok ? (
         <p
           className={`form-status is-visible ${state.ok ? "is-success" : "is-error"}`}
           role="status"
@@ -171,6 +184,34 @@ export default function ConsultationForm() {
           {state.message}
         </p>
       ) : null}
-    </form>
+      </form>
+
+      <dialog
+        ref={successDialogRef}
+        className="consult-success-dialog"
+        aria-labelledby="consult-success-title"
+        onClose={() => setDismissedResetToken(state.resetToken ?? null)}
+      >
+        <span className="consult-success-icon" aria-hidden="true">✓</span>
+        <p className="eyebrow">Consultation request</p>
+        <h2 id="consult-success-title">Request received</h2>
+        <p>
+          Thank you for getting in touch. Engr. Jun will contact you soon to arrange a
+          suitable time.
+        </p>
+        <p className="consult-success-note">
+          This is a request, not a confirmed appointment. A confirmation email may take a
+          few minutes to arrive; check your spam folder if needed.
+        </p>
+        <button
+          className="button button-primary"
+          type="button"
+          autoFocus
+          onClick={() => successDialogRef.current?.close()}
+        >
+          Done
+        </button>
+      </dialog>
+    </>
   );
 }

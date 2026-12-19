@@ -5,6 +5,7 @@
 // class="current" of the static HTML.
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -32,13 +33,14 @@ export default function SiteHeader() {
           href="/"
           aria-label="Engr. Jun Esma, home"
         >
-          <span className="brand-initials" aria-hidden="true">
-            JE
-          </span>
-          <span className="brand-copy">
-            <strong>Engr. Jun Esma</strong>
-            <small>Financial Adviser</small>
-          </span>
+          <Image
+            className="brand-logo"
+            src="/brand-logo.png"
+            alt="Jun Esma Financial Advisory"
+            width={959}
+            height={300}
+            priority
+          />
         </Link>
 
         <nav

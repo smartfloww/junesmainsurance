@@ -19,14 +19,21 @@ export default function PlanListRow({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [confirming, setConfirming] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [movingDirection, setMovingDirection] = useState<"up" | "down" | null>(null);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   function move(direction: "up" | "down") {
     if (pending) return;
+    setMovingDirection(direction);
+    setMessage(null);
     startTransition(async () => {
       const result = await movePlan(planId, direction);
-      if (!result.ok) setMessage(result.message);
-      else router.refresh();
+      setMovingDirection(null);
+      setMessage({
+        ok: result.ok,
+        text: result.ok ? `Moved ${direction}.` : result.message,
+      });
+      if (result.ok) router.refresh();
     });
   }
 
@@ -35,7 +42,7 @@ export default function PlanListRow({
     startTransition(async () => {
       const result = await deletePlan(planId);
       if (!result.ok) {
-        setMessage(result.message);
+        setMessage({ ok: false, text: result.message });
         setConfirming(false);
       } else {
         router.refresh();
@@ -44,23 +51,29 @@ export default function PlanListRow({
   }
 
   return (
-    <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-      {message ? <small className="field-error">{message}</small> : null}
+    <div className="admin-list-controls" aria-busy={pending}>
+      {message ? (
+        <small className={`admin-action-status${message.ok ? "" : " is-error"}`} role="status">
+          {message.text}
+        </small>
+      ) : null}
       <button
         type="button"
         className="button button-secondary button-small"
         disabled={pending || isFirst}
+        aria-label="Move plan up"
         onClick={() => move("up")}
       >
-        ↑ Up
+        {movingDirection === "up" ? "Moving…" : "↑ Up"}
       </button>
       <button
         type="button"
         className="button button-secondary button-small"
         disabled={pending || isLast}
+        aria-label="Move plan down"
         onClick={() => move("down")}
       >
-        ↓ Down
+        {movingDirection === "down" ? "Moving…" : "↓ Down"}
       </button>
       <Link className="button button-secondary button-small" href={`/admin/plans/${planId}`}>
         Edit

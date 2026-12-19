@@ -3,6 +3,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { publicMediaUrl } from "@/lib/supabase/storage";
 import BlogEditor from "./BlogEditor";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +29,8 @@ export default async function BlogEditorPage({ params }: PageProps) {
           media_type: null,
           cover_image_path: null,
           media_path: null,
+          cover_image_url: null,
+          media_url: null,
           status: "draft",
         }}
       />
@@ -55,6 +58,8 @@ export default async function BlogEditorPage({ params }: PageProps) {
         media_type: post.media_type,
         cover_image_path: post.cover_image_path,
         media_path: post.media_path,
+        cover_image_url: publicMediaUrl(post.cover_image_path),
+        media_url: publicMediaUrl(post.media_path),
         status: post.status,
       }}
     />

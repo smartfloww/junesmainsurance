@@ -3,6 +3,8 @@
 
 "use server";
 
+import { randomUUID } from "node:crypto";
+import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/client";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NotAuthenticatedError, requireAuthenticatedUser } from "@/lib/auth";
@@ -29,7 +31,8 @@ async function finishUpload(
   postId: string | null,
   column: "cover_image_path" | "media_path",
   result: { ok: boolean; path?: string; error?: string },
-  replacedPath: string | null
+  replacedPath: string | null,
+  mediaType?: "image" | "video"
 ): Promise<BlogMediaResult> {
   if (!result.ok || !result.path) {
     return { ok: false, error: result.error ?? "The file could not be uploaded." };
@@ -39,21 +42,37 @@ async function finishUpload(
   // paths together with the post record.
   if (postId) {
     const supabase = await createClient();
-    const { error } = await supabase
+    const { data: currentPost } = await supabase
       .from("blog_posts")
-      .update({ [column]: result.path })
-      .eq("id", postId);
-    if (error) {
-      console.error(`blog ${column} update failed:`, error.message);
+      .select("slug, cover_image_path, media_path")
+      .eq("id", postId)
+      .maybeSingle();
+    const previousPath = currentPost?.[column] ?? replacedPath;
+    const updates =
+      column === "media_path"
+        ? { media_path: result.path, media_type: mediaType ?? null }
+        : { cover_image_path: result.path };
+    const { data: updatedPost, error } = await supabase
+      .from("blog_posts")
+      .update(updates)
+      .eq("id", postId)
+      .select("id")
+      .maybeSingle();
+    if (error || !updatedPost) {
+      console.error(`blog ${column} update failed:`, error?.message ?? "Post not found.");
       await deleteStorageObjectIfUnreferenced(createAdminClient(), result.path);
       return {
         ok: false,
         error: "The file uploaded, but the post could not be updated. Save the post and retry.",
       };
     }
-  }
-
-  if (replacedPath && replacedPath !== result.path) {
+    if (currentPost?.slug) revalidatePath(`/blog/${currentPost.slug}`);
+    revalidatePath("/blog");
+    revalidatePath(`/admin/blog/${postId}`);
+    if (previousPath && previousPath !== result.path) {
+      await deleteStorageObjectIfUnreferenced(createAdminClient(), previousPath);
+    }
+  } else if (replacedPath && replacedPath !== result.path) {
     await deleteStorageObjectIfUnreferenced(createAdminClient(), replacedPath);
   }
 
@@ -72,7 +91,8 @@ export async function uploadBlogCoverImage(input: {
     return { ok: false, error: "Not authorized to upload images." };
   }
 
-  const baseName = input.postId ? `${input.postId}-cover` : `new-cover-${Date.now()}`;
+  const uploadVersion = randomUUID().replaceAll("-", "").slice(0, 16);
+  const baseName = `${input.postId || "new"}-cover-${uploadVersion}`;
   const result = await uploadProcessedImage({
     file: input.file,
     slot: "blogCover",
@@ -95,7 +115,8 @@ export async function uploadBlogContentImage(input: {
     return { ok: false, error: "Not authorized to upload images." };
   }
 
-  const baseName = input.postId ? `${input.postId}-media` : `new-media-${Date.now()}`;
+  const uploadVersion = randomUUID().replaceAll("-", "").slice(0, 16);
+  const baseName = `${input.postId || "new"}-media-${uploadVersion}`;
   const result = await uploadProcessedImage({
     file: input.file,
     slot: "blogMedia",
@@ -103,7 +124,7 @@ export async function uploadBlogContentImage(input: {
     baseName,
     replacedPath: input.replacedPath,
   });
-  return finishUpload(input.postId, "media_path", result, input.replacedPath);
+  return finishUpload(input.postId, "media_path", result, input.replacedPath, "image");
 }
 
 export async function uploadBlogMediaVideo(input: {
@@ -117,11 +138,12 @@ export async function uploadBlogMediaVideo(input: {
     return { ok: false, error: "Not authorized to upload videos." };
   }
 
-  const baseName = input.postId ? `${input.postId}-media` : `new-media-${Date.now()}`;
+  const uploadVersion = randomUUID().replaceAll("-", "").slice(0, 16);
+  const baseName = `${input.postId || "new"}-media-${uploadVersion}`;
   const result = await uploadBlogVideo({
     file: input.file,
     baseName,
     replacedPath: input.replacedPath,
   });
-  return finishUpload(input.postId, "media_path", result, input.replacedPath);
+  return finishUpload(input.postId, "media_path", result, input.replacedPath, "video");
 }

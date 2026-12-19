@@ -24,6 +24,8 @@ interface PostDraft {
   media_type: "image" | "video" | null;
   cover_image_path: string | null;
   media_path: string | null;
+  cover_image_url: string | null;
+  media_url: string | null;
   status: "draft" | "published";
 }
 
@@ -50,8 +52,8 @@ export default function BlogEditor({
 
   const [coverPath, setCoverPath] = useState(post.cover_image_path);
   const [mediaPath, setMediaPath] = useState(post.media_path);
-  const [coverPreview, setCoverPreview] = useState<string | null>(null);
-  const [mediaPreview, setMediaPreview] = useState<string | null>(null);
+  const [coverPreview, setCoverPreview] = useState<string | null>(post.cover_image_url);
+  const [mediaPreview, setMediaPreview] = useState<string | null>(post.media_url);
   const [uploading, setUploading] = useState<UploadKind | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
@@ -128,7 +130,7 @@ export default function BlogEditor({
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || uploading !== null) return;
 
     const input: BlogInput = {
       heading,
@@ -243,6 +245,8 @@ export default function BlogEditor({
             </div>
           )}
           <input
+            className="settings-file-input"
+            id="cover-image"
             type="file"
             accept={IMAGE_ACCEPT}
             disabled={uploading !== null}
@@ -252,6 +256,9 @@ export default function BlogEditor({
               e.currentTarget.value = "";
             }}
           />
+          <label className="button button-secondary button-small" htmlFor="cover-image">
+            {coverPath ? "Replace cover image" : "Choose cover image"}
+          </label>
           {uploading === "cover" ? <small>Uploading cover image…</small> : null}
         </div>
       </div>
@@ -264,64 +271,72 @@ export default function BlogEditor({
           to 100 MB.
         </p>
 
-        {mediaPath && mediaUrl ? (
-          <div className="upload-box">
-            {mediaType === "video" ? (
+        <div className="upload-box">
+          {mediaPath && mediaUrl ? (
+            mediaType === "video" ? (
               <video className="upload-preview" src={mediaUrl} controls preload="metadata" />
             ) : (
               // eslint-disable-next-line @next/next/no-img-element -- admin preview
               <img className="upload-preview" src={mediaUrl} alt="Media block preview" />
-            )}
-            <small className="word-count">Current: {mediaPath}</small>
+            )
+          ) : (
+            <div className="upload-preview" style={{ display: "grid", placeItems: "center", color: "#8a8574", fontSize: ".8rem" }}>
+              {mediaPath ? "Media preview unavailable" : "No media block yet"}
+            </div>
+          )}
+          {mediaPath ? <small className="word-count">Current: {mediaPath}</small> : null}
+          <div className="admin-form-row">
+            <div className="upload-chooser">
+              <input
+                className="settings-file-input"
+                id="media-image"
+                type="file"
+                accept={IMAGE_ACCEPT}
+                disabled={uploading !== null}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) handleMediaUpload(file);
+                  e.currentTarget.value = "";
+                }}
+              />
+              <label className="button button-secondary button-small" htmlFor="media-image">
+                {mediaPath ? "Replace with an image" : "Upload an image"}
+              </label>
+            </div>
+            <div className="upload-chooser">
+              <input
+                className="settings-file-input"
+                id="media-video"
+                type="file"
+                accept={VIDEO_ACCEPT}
+                disabled={uploading !== null}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) handleMediaUpload(file);
+                  e.currentTarget.value = "";
+                }}
+              />
+              <label className="button button-secondary button-small" htmlFor="media-video">
+                {mediaPath ? "Replace with a video" : "Upload a video"}
+              </label>
+            </div>
+          </div>
+          {uploading === "media" ? <small>Uploading media…</small> : null}
+          {mediaPath ? (
             <button
               type="button"
               className="button button-secondary button-small"
+              disabled={uploading !== null}
               onClick={() => {
                 setMediaPath(null);
                 setMediaType(null);
                 setMediaPreview(null);
-                // Note: the file is removed from storage only when the post
-                // is saved (the server clears it when replaced/removed).
               }}
             >
               Remove media block
             </button>
-          </div>
-        ) : (
-          <div className="upload-box">
-            <div className="admin-form-row">
-              <div className="form-field">
-                <label htmlFor="media-image">Upload an image</label>
-                <input
-                  id="media-image"
-                  type="file"
-                  accept={IMAGE_ACCEPT}
-                  disabled={uploading !== null}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) handleMediaUpload(file);
-                    e.currentTarget.value = "";
-                  }}
-                />
-              </div>
-              <div className="form-field">
-                <label htmlFor="media-video">…or a video (MP4/WebM, max 100 MB)</label>
-                <input
-                  id="media-video"
-                  type="file"
-                  accept={VIDEO_ACCEPT}
-                  disabled={uploading !== null}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) handleMediaUpload(file);
-                    e.currentTarget.value = "";
-                  }}
-                />
-              </div>
-            </div>
-          </div>
-        )}
-        {uploading === "media" ? <small>Uploading media…</small> : null}
+          ) : null}
+        </div>
       </div>
 
       <div className="admin-card">
@@ -350,8 +365,8 @@ export default function BlogEditor({
       {uploadError ? <p className="notice notice-error" role="alert">{uploadError}</p> : null}
 
       <div className="admin-actions">
-        <button className="button button-primary" type="submit" disabled={pending}>
-          {pending ? "Saving…" : isNew ? "Create post" : "Save changes"}
+        <button className="button button-primary" type="submit" disabled={pending || uploading !== null}>
+          {uploading !== null ? "Upload in progress…" : pending ? "Saving…" : isNew ? "Create post" : "Save changes"}
         </button>
         <Link className="button button-secondary" href="/admin/blog">
           Cancel

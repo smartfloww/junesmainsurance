@@ -31,6 +31,9 @@ export default async function BlogPostPage({ params }: Params) {
 
   const coverUrl = publicMediaUrl(post.cover_image_path);
   const mediaUrl = publicMediaUrl(post.media_path);
+  const videoContentType = post.media_path?.toLowerCase().endsWith(".webm")
+    ? "video/webm"
+    : "video/mp4";
 
   return (
     <>
@@ -53,9 +56,9 @@ export default async function BlogPostPage({ params }: Params) {
       </section>
 
       {coverUrl ? (
-        <section className="section compact-top" style={{ paddingTop: 0 }}>
+        <section className="blog-cover-section">
           <div className="container">
-            <figure className="detail-hero" style={{ maxWidth: 900, margin: "0 auto" }}>
+            <figure className="detail-hero">
               <Image
                 src={coverUrl}
                 alt=""
@@ -69,7 +72,7 @@ export default async function BlogPostPage({ params }: Params) {
         </section>
       ) : null}
 
-      <section className="section">
+      <section className="section blog-post-section">
         <div className="container blog-post-body">
           <p className="page-lead">{post.opening_description}</p>
 
@@ -78,7 +81,7 @@ export default async function BlogPostPage({ params }: Params) {
               {post.media_type === "video" ? (
                 // eslint-disable-next-line jsx-a11y/media-has-caption -- decorative media block
                 <video controls preload="metadata" playsInline>
-                  <source src={mediaUrl} type="video/mp4" />
+                  <source src={mediaUrl} type={videoContentType} />
                   Your browser does not support the video tag.
                 </video>
               ) : (

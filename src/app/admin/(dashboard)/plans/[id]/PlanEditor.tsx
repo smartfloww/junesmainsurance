@@ -391,11 +391,12 @@ export default function PlanEditor({
                   />
                 </div>
                 <div className="row-controls">
-                  <button type="button" disabled={index === 0} onClick={() => movePoint(index, -1)}>
+                  <button type="button" aria-label={`Move key point ${index + 1} up`} disabled={index === 0} onClick={() => movePoint(index, -1)}>
                     ↑
                   </button>
                   <button
                     type="button"
+                    aria-label={`Move key point ${index + 1} down`}
                     disabled={index === points.length - 1}
                     onClick={() => movePoint(index, 1)}
                   >

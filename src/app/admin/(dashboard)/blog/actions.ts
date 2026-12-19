@@ -4,6 +4,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/client";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { deleteStorageObjectIfUnreferenced } from "@/lib/media-actions";
 import { NotAuthenticatedError, requireAuthenticatedUser } from "@/lib/auth";
 import { slugify } from "@/lib/slug";
 
@@ -109,7 +111,7 @@ export async function updateBlogPost(
   // cleared when moved back to draft).
   const { data: current } = await supabase
     .from("blog_posts")
-    .select("status, published_at, slug")
+    .select("status, published_at, slug, cover_image_path, media_path")
     .eq("id", id)
     .maybeSingle();
 
@@ -140,6 +142,14 @@ export async function updateBlogPost(
   if (error) {
     console.error("updateBlogPost failed:", error.message);
     return { ok: false, message: "The post could not be saved. Please try again." };
+  }
+
+  const admin = createAdminClient();
+  if (current.cover_image_path && current.cover_image_path !== input.cover_image_path) {
+    await deleteStorageObjectIfUnreferenced(admin, current.cover_image_path);
+  }
+  if (current.media_path && current.media_path !== input.media_path) {
+    await deleteStorageObjectIfUnreferenced(admin, current.media_path);
   }
 
   revalidateBlog(current.slug);

@@ -39,9 +39,7 @@ export default function LoginForm() {
       return;
     }
 
-    // Full reload so middleware and server components see the fresh session.
-    router.replace("/admin");
-    router.refresh();
+    router.replace("/admin", { scroll: true });
   }
 
   return (

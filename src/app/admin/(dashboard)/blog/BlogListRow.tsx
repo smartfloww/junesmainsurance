@@ -18,15 +18,19 @@ export default function BlogListRow({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [confirming, setConfirming] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   function toggleStatus() {
     if (pending) return;
     const next = status === "published" ? "draft" : "published";
+    setMessage(null);
     startTransition(async () => {
       const result = await setBlogPostStatus(postId, next);
-      if (!result.ok) setMessage(result.message);
-      else router.refresh();
+      setMessage({
+        ok: result.ok,
+        text: result.ok ? (next === "published" ? "Post published." : "Post moved to drafts.") : result.message,
+      });
+      if (result.ok) router.refresh();
     });
   }
 
@@ -35,7 +39,7 @@ export default function BlogListRow({
     startTransition(async () => {
       const result = await deleteBlogPost(postId);
       if (!result.ok) {
-        setMessage(result.message);
+        setMessage({ ok: false, text: result.message });
         setConfirming(false);
       } else {
         router.refresh();
@@ -44,15 +48,19 @@ export default function BlogListRow({
   }
 
   return (
-    <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-      {message ? <small className="field-error">{message}</small> : null}
+    <div className="admin-list-controls" aria-busy={pending}>
+      {message ? (
+        <small className={`admin-action-status${message.ok ? "" : " is-error"}`} role="status">
+          {message.text}
+        </small>
+      ) : null}
       <button
         type="button"
         className="button button-secondary button-small"
         disabled={pending}
         onClick={toggleStatus}
       >
-        {status === "published" ? (pending ? "Working…" : "Unpublish") : "Publish"}
+        {pending ? "Updating…" : status === "published" ? "Unpublish" : "Publish"}
       </button>
       <Link className="button button-secondary button-small" href={`/admin/blog/${postId}`}>
         Edit
