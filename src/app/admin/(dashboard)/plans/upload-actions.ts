@@ -62,13 +62,15 @@ export async function uploadPlanHeroImage(input: {
   // Existing plan: persist the new hero path immediately.
   if (input.planId) {
     const supabase = await createClient();
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("plans")
       .update({ hero_image_path: result.path })
-      .eq("id", input.planId);
+      .eq("id", input.planId)
+      .select("slug")
+      .maybeSingle();
 
-    if (error) {
-      console.error("hero path update failed:", error.message);
+    if (error || !data) {
+      if (error) console.error("hero path update failed:", error.message);
       await deleteStorageObjectIfUnreferenced(createAdminClient(), result.path);
       return {
         ok: false,
@@ -76,6 +78,7 @@ export async function uploadPlanHeroImage(input: {
       };
     }
     revalidatePath("/admin/plans");
+    revalidatePath(`/plans/${data.slug}`);
   }
 
   if (input.replacedPath && input.replacedPath !== result.path) {

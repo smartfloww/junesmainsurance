@@ -13,17 +13,6 @@ interface PageProps {
   params: Promise<{ id: string }>;
 }
 
-export async function generateMetadataForPlanEditor(id: string): Promise<string> {
-  if (id === "new") return "Add a plan";
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("plans")
-    .select("heading")
-    .eq("id", id)
-    .maybeSingle();
-  return data ? `Edit ${data.heading}` : "Edit plan";
-}
-
 export default async function PlanEditorPage({ params }: PageProps) {
   const { id } = await params;
   const isNew = id === "new";

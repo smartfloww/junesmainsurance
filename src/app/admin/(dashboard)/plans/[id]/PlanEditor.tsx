@@ -138,7 +138,7 @@ export default function PlanEditor({
       let savedOk = true;
       let savedMessage = "";
 
-      if (isNew) {
+      if (isNew && !planId) {
         const result = await createPlan(input);
         savedOk = result.ok;
         savedMessage = result.message;

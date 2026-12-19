@@ -36,6 +36,52 @@ function revalidatePublic() {
   revalidatePath("/plans");
 }
 
+function isFeaturedLimitError(error: { code: string; message: string }) {
+  return (
+    error.code === "23514" ||
+    error.message.includes("A maximum of 3 plans can be featured")
+  );
+}
+
+const FEATURED_LIMIT_MESSAGE =
+  "More than 3 plans are featured on the homepage. Unfeature another plan first.";
+
+function validatePlanInput(input: PlanInput): string | null {
+  if (!input || typeof input !== "object") return "Invalid plan details.";
+
+  const requiredFields: Array<[string, string, number]> = [
+    [input.heading, "heading", 120],
+    [input.tagline, "tagline", 150],
+    [input.short_description, "short description", 400],
+    [input.often_considered_by, "audience", 150],
+    [input.full_description, "full description", Number.MAX_SAFE_INTEGER],
+  ];
+
+  for (const [value, label, maxLength] of requiredFields) {
+    if (typeof value !== "string" || !value.trim()) {
+      return `Please enter the plan ${label}.`;
+    }
+    if (value.length > maxLength) return `The plan ${label} is too long.`;
+  }
+
+  const wordCount = input.full_description.trim().split(/\s+/).length;
+  if (wordCount > 500) return "The full description must be 500 words or fewer.";
+  if (typeof input.is_featured !== "boolean" || typeof input.is_published !== "boolean") {
+    return "Choose whether the plan is featured and published.";
+  }
+  if (!Number.isSafeInteger(input.display_order) || input.display_order < 1) {
+    return "Display order must be a positive whole number.";
+  }
+  if (input.slug !== undefined && typeof input.slug !== "string") {
+    return "Invalid plan URL.";
+  }
+  if (input.hero_image_path !== undefined && input.hero_image_path !== null && typeof input.hero_image_path !== "string") {
+    return "Invalid plan image.";
+  }
+
+  return null;
+}
+
 // ---------------------------------------------------------------------------
 // Plans
 // ---------------------------------------------------------------------------
@@ -60,9 +106,8 @@ export async function createPlan(input: PlanInput): Promise<ActionResult> {
     return { ok: false, message: "Not authorized." };
   }
 
-  if (!input.heading.trim()) {
-    return { ok: false, message: "Please give the plan a heading." };
-  }
+  const validationError = validatePlanInput(input);
+  if (validationError) return { ok: false, message: validationError };
 
   const supabase = await createClient();
   const slug = input.slug?.trim() || slugify(input.heading);
@@ -89,6 +134,9 @@ export async function createPlan(input: PlanInput): Promise<ActionResult> {
     if (error.code === "23505") {
       return { ok: false, message: `A plan with the URL "${slug}" already exists.` };
     }
+    if (isFeaturedLimitError(error)) {
+      return { ok: false, message: FEATURED_LIMIT_MESSAGE };
+    }
     console.error("createPlan failed:", error.message);
     return { ok: false, message: "The plan could not be created. Please try again." };
   }
@@ -105,8 +153,11 @@ export async function updatePlan(id: string, input: PlanInput): Promise<ActionRe
     return { ok: false, message: "Not authorized." };
   }
 
+  const validationError = validatePlanInput(input);
+  if (validationError) return { ok: false, message: validationError };
+
   const supabase = await createClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("plans")
     .update({
       heading: input.heading.trim(),
@@ -118,22 +169,22 @@ export async function updatePlan(id: string, input: PlanInput): Promise<ActionRe
       is_published: input.is_published,
       display_order: input.display_order,
     })
-    .eq("id", id);
+    .eq("id", id)
+    .select("slug")
+    .maybeSingle();
 
   if (error) {
-    if (error.code === "23514") {
-      return {
-        ok: false,
-        message:
-          "More than 3 plans are featured on the homepage. Unfeature another plan first.",
-      };
+    if (isFeaturedLimitError(error)) {
+      return { ok: false, message: FEATURED_LIMIT_MESSAGE };
     }
     console.error("updatePlan failed:", error.message);
     return { ok: false, message: "The plan could not be saved. Please try again." };
   }
 
+  if (!data) return { ok: false, message: "The plan could not be found." };
+
   revalidatePublic();
-  revalidatePath(`/plans/${input.slug ?? ""}`);
+  revalidatePath(`/plans/${data.slug}`);
   revalidatePath("/admin/plans");
   return { ok: true, message: "Plan saved." };
 }
@@ -147,11 +198,15 @@ export async function deletePlan(id: string): Promise<ActionResult> {
 
   // Grab the hero image path so it can be cleaned up after the delete.
   const admin = createAdminClient();
-  const { data: plan } = await admin
+  const { data: plan, error: loadError } = await admin
     .from("plans")
-    .select("hero_image_path")
+    .select("slug, hero_image_path")
     .eq("id", id)
     .maybeSingle();
+
+  if (loadError || !plan) {
+    return { ok: false, message: "The plan could not be found." };
+  }
 
   const supabase = await createClient();
   const { error } = await supabase.from("plans").delete().eq("id", id);
@@ -166,6 +221,7 @@ export async function deletePlan(id: string): Promise<ActionResult> {
   }
 
   revalidatePublic();
+  revalidatePath(`/plans/${plan.slug}`);
   revalidatePath("/admin/plans");
   return { ok: true, message: "Plan deleted." };
 }
@@ -193,19 +249,16 @@ export async function movePlan(id: string, direction: "up" | "down"): Promise<Ac
     return { ok: true, message: "The plan is already at the edge." };
   }
 
-  const current = plans[index];
-  const other = plans[swapWith];
+  const reordered = [...plans];
+  [reordered[index], reordered[swapWith]] = [reordered[swapWith], reordered[index]];
 
-  // Swap the display_order values of the two adjacent plans.
-  const updates: Array<[string, number]> = [
-    [current.id, other.display_order],
-    [other.id, current.display_order],
-  ];
-  for (const [planId, order] of updates) {
+  for (const [position, plan] of reordered.entries()) {
+    const order = position + 1;
+    if (plan.display_order === order) continue;
     const { error } = await supabase
       .from("plans")
       .update({ display_order: order })
-      .eq("id", planId);
+      .eq("id", plan.id);
     if (error) {
       console.error("movePlan failed:", error.message);
       return { ok: false, message: "The plan could not be moved. Please try again." };
@@ -236,7 +289,36 @@ export async function savePlanKeyPoints(
     return { ok: false, message: "Not authorized." };
   }
 
+  if (
+    !Array.isArray(points) ||
+    points.some(
+      (point) =>
+        !point ||
+        typeof point.point_text !== "string" ||
+        point.point_text.length > 500 ||
+        (point.custom_tagline != null && typeof point.custom_tagline !== "string") ||
+        (point.custom_tagline?.length ?? 0) > 80 ||
+        (point.id !== undefined && typeof point.id !== "string")
+    )
+  ) {
+    return { ok: false, message: "Please check the key point fields and try again." };
+  }
+
   const supabase = await createClient();
+
+  const { data: existingPoints, error: loadError } = await supabase
+    .from("plan_key_points")
+    .select("id")
+    .eq("plan_id", planId);
+  if (loadError) {
+    console.error("savePlanKeyPoints load failed:", loadError.message);
+    return { ok: false, message: "Key points could not be saved. Please try again." };
+  }
+
+  const existingIds = new Set((existingPoints ?? []).map((point) => point.id));
+  if (points.some((point) => point.id && !existingIds.has(point.id))) {
+    return { ok: false, message: "A key point could not be found. Refresh and try again." };
+  }
 
   const clean = points
     .filter((p) => p.point_text.trim().length > 0)
@@ -248,28 +330,28 @@ export async function savePlanKeyPoints(
       display_order: 0,
     }));
 
-  // Simplest consistent strategy: delete all key points for the plan and
-  // re-insert the submitted list in order. A plan's key points are only
-  // edited through this form, so no other rows are affected. Uses the
-  // RLS-bound client — the admin policies allow it.
-  const { error: deleteError } = await supabase
-    .from("plan_key_points")
-    .delete()
-    .eq("plan_id", planId);
-  if (deleteError) {
-    console.error("savePlanKeyPoints delete failed:", deleteError.message);
-    return { ok: false, message: "Key points could not be saved. Please try again." };
-  }
-
-  if (clean.length > 0) {
-    const withOrder = clean.map((p, i) => ({ ...p, display_order: i + 1 }));
-    const { error: insertError } = await supabase
+  const withOrder = clean.map((point, index) => ({ ...point, display_order: index + 1 }));
+  let savedIds: string[] = [];
+  if (withOrder.length > 0) {
+    const { data: savedPoints, error: saveError } = await supabase
       .from("plan_key_points")
-      .insert(withOrder);
-    if (insertError) {
-      console.error("savePlanKeyPoints insert failed:", insertError.message);
+      .upsert(withOrder)
+      .select("id");
+    if (saveError) {
+      console.error("savePlanKeyPoints upsert failed:", saveError.message);
       return { ok: false, message: "Key points could not be saved. Please try again." };
     }
+    savedIds = (savedPoints ?? []).map((point) => point.id);
+  }
+
+  let deleteQuery = supabase.from("plan_key_points").delete().eq("plan_id", planId);
+  if (savedIds.length > 0) {
+    deleteQuery = deleteQuery.not("id", "in", `(${savedIds.join(",")})`);
+  }
+  const { error: deleteError } = await deleteQuery;
+  if (deleteError) {
+    console.error("savePlanKeyPoints cleanup failed:", deleteError.message);
+    return { ok: false, message: "Key points could not be saved. Please try again." };
   }
 
   revalidatePublic();
