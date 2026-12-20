@@ -1,5 +1,5 @@
-// Transactional email via Brevo (https://www.brevo.com). Server-side only:
-// BREVO_API_KEY never reaches the browser.
+// Transactional email via Resend (https://resend.com). Server-side only:
+// RESEND_API_KEY never reaches the browser.
 //
 // This single adapter sends both the admin notification and visitor
 // confirmation. Email content and the consultation workflow live below.
@@ -7,9 +7,9 @@
 import "server-only";
 import {
   adminNotificationEmail,
-  brevoApiKey,
-  brevoSenderEmail,
-  brevoSenderName,
+  resendApiKey,
+  resendSenderEmail,
+  resendSenderName,
   siteUrl,
 } from "@/lib/env";
 import type { ConsultationFormValues } from "@/lib/validation";
@@ -22,24 +22,24 @@ interface EmailPayload {
 }
 
 async function sendEmail(payload: EmailPayload): Promise<{ ok: boolean; error?: string }> {
-  const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+  const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
-      "api-key": brevoApiKey(),
+      Authorization: `Bearer ${resendApiKey()}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      sender: { email: brevoSenderEmail(), name: brevoSenderName() },
-      to: [{ email: payload.to }],
+      from: `${resendSenderName()} <${resendSenderEmail()}>`,
+      to: [payload.to],
       subject: payload.subject,
-      htmlContent: payload.html,
-      textContent: payload.text,
+      html: payload.html,
+      text: payload.text,
     }),
   });
 
   if (!response.ok) {
     const body = await response.text();
-    return { ok: false, error: `Brevo responded ${response.status}: ${body.slice(0, 300)}` };
+    return { ok: false, error: `Resend responded ${response.status}: ${body.slice(0, 300)}` };
   }
   return { ok: true };
 }

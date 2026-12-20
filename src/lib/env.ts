@@ -27,16 +27,16 @@ export function supabaseServiceKey(): string {
   return required("SUPABASE_SERVICE_ROLE_KEY");
 }
 
-export function brevoApiKey(): string {
-  return required("BREVO_API_KEY");
+export function resendApiKey(): string {
+  return required("RESEND_API_KEY");
 }
 
-export function brevoSenderEmail(): string {
-  return required("BREVO_SENDER_EMAIL");
+export function resendSenderEmail(): string {
+  return required("RESEND_SENDER_EMAIL");
 }
 
-export function brevoSenderName(): string {
-  return required("BREVO_SENDER_NAME");
+export function resendSenderName(): string {
+  return required("RESEND_SENDER_NAME");
 }
 
 export function adminNotificationEmail(): string {

@@ -27,7 +27,7 @@ posts and site settings — no coding knowledge needed.
 - **Next.js 16** (App Router, React 19, TypeScript) — public site + admin dashboard in one app
 - **Supabase** — PostgreSQL database, authentication, Storage (media files)
 - **Sharp** — automatic image resizing/cropping/WebP conversion on upload
-- **Brevo** — transactional email (consultation notifications and confirmations)
+- **Resend** — transactional email (consultation notifications and confirmations)
 - **Zod** — form and upload validation
 
 ## 2. Project structure
@@ -71,7 +71,7 @@ processing, email, types, queries.
 
 - **Node.js 20.9 or newer** (Node 22/24 recommended) — https://nodejs.org
 - A **Supabase project** (free tier works) — https://supabase.com
-- A **Brevo account** for transactional email — https://www.brevo.com
+- A **Resend account** for transactional email — https://resend.com
 
 ## 4. Install dependencies
 
@@ -94,9 +94,9 @@ cp .env.example .env.local
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase Dashboard → Project Settings → API → Project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Same page → Project API keys → `anon` / `public` |
 | `SUPABASE_SERVICE_ROLE_KEY` | Same page → `service_role` (secret — server only, never commit) |
-| `BREVO_API_KEY` | Brevo Dashboard → SMTP & API → API keys |
-| `BREVO_SENDER_EMAIL` | Sender email configured and verified in Brevo, e.g. `notifications@yourdomain.com` |
-| `BREVO_SENDER_NAME` | Display name shown to recipients, e.g. `Engr. Jun Esma` |
+| `RESEND_API_KEY` | Resend Dashboard → API Keys |
+| `RESEND_SENDER_EMAIL` | Sender email on a domain verified in Resend, e.g. `notifications@yourdomain.com` |
+| `RESEND_SENDER_NAME` | Display name shown to recipients, e.g. `Engr. Jun Esma` |
 | `ADMIN_NOTIFICATION_EMAIL` | The inbox that receives new-request notifications (e.g. `junesma2020@gmail.com`) |
 | `NEXT_PUBLIC_SITE_URL` | Your site's public URL, used in email links (no trailing slash) |
 
@@ -167,11 +167,11 @@ subfolders and filename (for example, `dummy-media/plans/example.webp` becomes
 same paths. After uploading, the homepage, plan pages and demo blog post can display the
 placeholder media. Replace it with real media through the admin dashboard when ready.
 
-## 9. Configure email (Brevo)
+## 9. Configure email (Resend)
 
-1. In Brevo, configure and verify the sender email or domain you want to send from.
-2. Create an API key under **SMTP & API → API keys** and set `BREVO_API_KEY`.
-3. Set `BREVO_SENDER_EMAIL` to the verified sender address and `BREVO_SENDER_NAME`
+1. In Resend, verify the domain you want to send from.
+2. Create an API key under **API Keys** and set `RESEND_API_KEY`.
+3. Set `RESEND_SENDER_EMAIL` to an address on the verified domain and `RESEND_SENDER_NAME`
    to the display name recipients should see.
 4. Set `ADMIN_NOTIFICATION_EMAIL` to the inbox that should be notified of new requests.
 
@@ -269,7 +269,7 @@ already, so `next/image` serves Supabase-hosted photos.
 
 ## 15. Could not be completed / limitations
 
-- **Email provider**: Brevo transactional email is implemented through
+- **Email provider**: Resend transactional email is implemented through
   `src/lib/email.ts`; the interface exposes `sendAdminNotification` and
   `sendVisitorConfirmation`.
 - **Video transcoding is not implemented**: videos are stored and played as uploaded

@@ -39,7 +39,7 @@ production-ready Next.js + Supabase application.
 - Submission flow: **validate (Zod, client + server) → save to Supabase (service-role
   insert, status "New") → email admin + visitor → success/error message**. A failed save
   never shows success; the submit button is disabled while pending to block duplicates.
-- Emails via **Brevo** REST API (server-side only): detailed admin notification with a
+- Emails via **Resend** REST API (server-side only): detailed admin notification with a
   dashboard link, and a friendly visitor confirmation. Email failure never loses a saved
   request (logged server-side).
 - Admin view: all requests with Full Name, DOB, Mobile, Email, Purpose, Submission date,
@@ -118,19 +118,19 @@ production-ready Next.js + Supabase application.
   verified locally for image processing correctness; bucket operations need the real
   project).
 - Consultation submission end-to-end (DB insert path is code-reviewed; live insert,
-  admin email and visitor email need real Supabase + Brevo credentials).
+  admin email and visitor email need real Supabase + Resend credentials).
 - Featured-plan ordering with live data.
 
 ## 4. Requiring external email configuration
 
-- `BREVO_API_KEY`, a verified `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME`, and
+- `RESEND_API_KEY`, a verified `RESEND_SENDER_EMAIL`, `RESEND_SENDER_NAME`, and
   `ADMIN_NOTIFICATION_EMAIL` must be set — see README sections 5 and 9.
 
 ## 5. Not implemented / limitations
 
 - **Video transcoding** is not implemented (ffmpeg-based transcoding was out of scope);
   videos are stored as uploaded (MP4/WebM, ≤ 100 MB) and streamed via a native player.
-- **Brevo** is implemented for transactional email; real delivery requires valid Brevo
+- **Resend** is implemented for transactional email; real delivery requires valid Resend
   credentials and a verified sender.
 - **No request deletion in the admin UI** (intentional, to preserve an audit trail; a
   DELETE policy exists in SQL should it ever be needed via the SQL Editor).
