@@ -54,33 +54,35 @@ export default function AdminNav({ userEmail }: { userEmail: string }) {
     <aside className={`admin-side${open ? " is-open" : ""}`}>
       <div>
         <Link className="brand" href="/admin" aria-label="Admin dashboard home">
-          <span className="admin-brand-logo">
+          <span className="admin-brand-mark">
             <Image
-              src="/brand-logo.png"
-              alt="Jun Esma Financial Advisory"
-              width={959}
-              height={300}
+              src="/brand-mark.png"
+              alt=""
+              width={512}
+              height={512}
+              aria-hidden="true"
               priority
             />
           </span>
           <span className="admin-brand-copy">
-            <strong>ADMIN</strong>
-            <small>Website dashboard</small>
+            <strong>Jun Esma</strong>
+            <small>Admin dashboard</small>
           </span>
         </Link>
         <button
           className="admin-mobile-toggle"
           type="button"
           aria-expanded={open}
+          aria-controls="admin-navigation"
           aria-label={open ? "Close menu" : "Open menu"}
           onClick={() => setOpen((v) => !v)}
         >
-          <span></span>
-          <span></span>
-          <span></span>
+          <span aria-hidden="true"></span>
+          <span aria-hidden="true"></span>
+          <span aria-hidden="true"></span>
         </button>
       </div>
-      <nav className="admin-nav" aria-label="Admin navigation" onClick={() => setOpen(false)}>
+      <nav id="admin-navigation" className="admin-nav" aria-label="Admin navigation" onClick={() => setOpen(false)}>
         {NAV.map((group) => (
           <div key={group.label}>
             <p className="admin-nav-label">{group.label}</p>
