@@ -2,6 +2,7 @@
 // administrator can change them from the dashboard.
 
 import Link from "next/link";
+import Image from "next/image";
 import type { SiteSettings } from "@/lib/types";
 
 export default function SiteFooter({ settings }: { settings: SiteSettings }) {
@@ -13,7 +14,15 @@ export default function SiteFooter({ settings }: { settings: SiteSettings }) {
       <div className="container footer-main">
         <div className="footer-intro">
           <Link className="brand brand-light" href="/" aria-label="Engr. Jun Esma, home">
-            <span className="brand-initials" aria-hidden="true">JE</span>
+            <span className="footer-brand-mark">
+              <Image
+                src="/brand-mark.png"
+                alt=""
+                width={512}
+                height={512}
+                aria-hidden="true"
+              />
+            </span>
             <span className="brand-copy">
               <strong>Engr. Jun Esma</strong>
               <small>Financial Adviser</small>

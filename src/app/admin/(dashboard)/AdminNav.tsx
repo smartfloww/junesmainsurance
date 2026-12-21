@@ -5,6 +5,7 @@
 // login page.
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
@@ -53,10 +54,18 @@ export default function AdminNav({ userEmail }: { userEmail: string }) {
     <aside className={`admin-side${open ? " is-open" : ""}`}>
       <div>
         <Link className="brand" href="/admin" aria-label="Admin dashboard home">
-          <span className="brand-initials" aria-hidden="true">JE</span>
-          <span className="brand-copy">
-            <strong>Admin</strong>
-            <small>Jun Esma Website</small>
+          <span className="admin-brand-logo">
+            <Image
+              src="/brand-logo.png"
+              alt="Jun Esma Financial Advisory"
+              width={959}
+              height={300}
+              priority
+            />
+          </span>
+          <span className="admin-brand-copy">
+            <strong>ADMIN</strong>
+            <small>Website dashboard</small>
           </span>
         </Link>
         <button

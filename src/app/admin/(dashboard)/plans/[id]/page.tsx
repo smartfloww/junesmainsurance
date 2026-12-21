@@ -4,6 +4,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { publicMediaUrl } from "@/lib/supabase/storage";
 import PlanEditor from "./PlanEditor";
 
 export const metadata: Metadata = { title: "Edit Plan" };
@@ -37,6 +38,7 @@ export default async function PlanEditorPage({ params }: PageProps) {
         }}
         keyPoints={[]}
         isNew
+        heroImageUrl={null}
       />
     );
   }
@@ -75,6 +77,7 @@ export default async function PlanEditorPage({ params }: PageProps) {
       }))}
       isNew={false}
       maxOrder={(count ?? 0) + 1}
+      heroImageUrl={publicMediaUrl(plan.hero_image_path)}
     />
   );
 }

@@ -36,11 +36,13 @@ export default function PlanEditor({
   keyPoints,
   isNew,
   maxOrder,
+  heroImageUrl,
 }: {
   plan: PlanDraft;
   keyPoints: KeyPointDraft[];
   isNew: boolean;
   maxOrder?: number;
+  heroImageUrl: string | null;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -63,6 +65,7 @@ export default function PlanEditor({
   // --- image upload state -------------------------------------------------
   const [heroPath, setHeroPath] = useState(plan.hero_image_path);
   const [heroPreview, setHeroPreview] = useState<string | null>(null);
+  const [heroFileName, setHeroFileName] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -73,7 +76,7 @@ export default function PlanEditor({
     [fullDescription]
   );
 
-  const heroUrl = heroPreview ?? (heroPath ? heroPath : null);
+  const heroUrl = heroPreview ?? heroImageUrl;
 
   function movePoint(index: number, direction: -1 | 1) {
     setPoints((current) => {
@@ -91,6 +94,10 @@ export default function PlanEditor({
       setUploadError(`That image is ${(file.size / 1024 / 1024).toFixed(1)} MB. The limit is 12 MB.`);
       return;
     }
+    const previousPreview = heroPreview;
+    const localPreview = URL.createObjectURL(file);
+    setHeroPreview(localPreview);
+    setHeroFileName(file.name);
     setUploadProgress(10);
     setUploading(true);
     try {
@@ -102,15 +109,21 @@ export default function PlanEditor({
       });
       setUploadProgress(100);
       if (!result.ok || !result.url) {
+        setHeroPreview(previousPreview);
+        setHeroFileName(null);
         setUploadError(result.error ?? "The image could not be uploaded.");
       } else {
         setHeroPath(result.path ?? null);
         setHeroPreview(result.url);
+        setHeroFileName(result.path?.split("/").pop() ?? file.name);
         setMessage({ ok: true, text: "Image uploaded and processed." });
       }
     } catch {
+      setHeroPreview(previousPreview);
+      setHeroFileName(null);
       setUploadError("The image could not be uploaded. Please try again.");
     } finally {
+      URL.revokeObjectURL(localPreview);
       setUploading(false);
       setTimeout(() => setUploadProgress(0), 600);
     }
@@ -171,9 +184,17 @@ export default function PlanEditor({
   }
 
   return (
-    <form onSubmit={handleSubmit}>
+    <form className="plan-editor" onSubmit={handleSubmit}>
       <div className="admin-header">
-        <h1>{isNew ? "Add a plan" : `Edit ${plan.heading}`}</h1>
+        <div>
+          <p className="eyebrow">Website content / Plans</p>
+          <h1>{isNew ? "Add a plan" : `Edit ${plan.heading}`}</h1>
+          <p className="plan-editor-intro">
+            {isNew
+              ? "Work through each step to create a clear, complete plan page."
+              : "Review each step below to update how this plan appears on your website."}
+          </p>
+        </div>
         <div className="admin-header-actions">
           <Link className="button button-secondary" href="/admin/plans">
             Back to plans
@@ -181,19 +202,28 @@ export default function PlanEditor({
         </div>
       </div>
 
+      <nav className="plan-step-nav" aria-label="Plan form steps">
+        <a href="#plan-details"><span>01</span> Plan details</a>
+        <a href="#plan-copy"><span>02</span> Page copy</a>
+        <a href="#plan-image"><span>03</span> Hero image</a>
+        <a href="#plan-points"><span>04</span> Key points</a>
+        <a href="#plan-publishing"><span>05</span> Publish</a>
+      </nav>
+
       {message ? (
         <p className={`notice ${message.ok ? "notice-success" : "notice-error"}`} role="status">
           {message.text}
         </p>
       ) : null}
 
-      <div className="admin-card">
-        <h2>Plan details</h2>
-        <p className="admin-card-sub">
-          The heading and tagline appear on the website; the URL is generated from the
-          heading when the plan is created.
-        </p>
-
+      <section className="admin-card plan-step" id="plan-details" aria-labelledby="plan-details-title">
+        <div className="plan-step-heading">
+          <span className="plan-step-count">01</span>
+          <div>
+            <h2 id="plan-details-title">Plan details</h2>
+            <p>Start with the plan name and the short line visitors see first.</p>
+          </div>
+        </div>
         <div className="admin-form-row">
           <div className="form-field">
             <label htmlFor="plan-heading">Heading *</label>
@@ -204,6 +234,7 @@ export default function PlanEditor({
               maxLength={120}
               value={heading}
               onChange={(e) => setHeading(e.target.value)}
+              placeholder="For example: Long-term Wealth Growth Plan"
             />
           </div>
           <div className="form-field">
@@ -215,10 +246,21 @@ export default function PlanEditor({
               maxLength={150}
               value={tagline}
               onChange={(e) => setTagline(e.target.value)}
+              placeholder="A short, clear promise or benefit"
             />
           </div>
         </div>
+        <p className="plan-field-note">The page URL is generated from the heading when the plan is first created.</p>
+      </section>
 
+      <section className="admin-card plan-step" id="plan-copy" aria-labelledby="plan-copy-title">
+        <div className="plan-step-heading">
+          <span className="plan-step-count">02</span>
+          <div>
+            <h2 id="plan-copy-title">Page copy</h2>
+            <p>Explain who the plan suits and what a visitor should know before booking a consultation.</p>
+          </div>
+        </div>
         <div className="form-field">
           <label htmlFor="plan-short">Short description *</label>
           <textarea
@@ -258,7 +300,7 @@ export default function PlanEditor({
             required
             value={fullDescription}
             onChange={(e) => setFullDescription(e.target.value)}
-            placeholder="Separate paragraphs with a blank line. Keep it under the word limit so the page stays readable."
+            placeholder="Describe the plan in plain language. Separate paragraphs with a blank line."
           />
           {wordCount > FULL_DESCRIPTION_MAX_WORDS ? (
             <small className="field-error">
@@ -267,64 +309,45 @@ export default function PlanEditor({
             </small>
           ) : null}
         </div>
+      </section>
 
-        <div className="admin-form-row-3">
-          <div className="form-field">
-            <label htmlFor="plan-featured">Featured on homepage</label>
-            <select
-              id="plan-featured"
-              value={isFeatured ? "yes" : "no"}
-              onChange={(e) => setIsFeatured(e.target.value === "yes")}
-            >
-              <option value="no">No</option>
-              <option value="yes">Yes (maximum 3 plans)</option>
-            </select>
-          </div>
-          <div className="form-field">
-            <label htmlFor="plan-published">Published</label>
-            <select
-              id="plan-published"
-              value={isPublished ? "yes" : "no"}
-              onChange={(e) => setIsPublished(e.target.value === "yes")}
-            >
-              <option value="yes">Published (visible on the website)</option>
-              <option value="no">Unpublished (hidden)</option>
-            </select>
-          </div>
-          <div className="form-field">
-            <label htmlFor="plan-order">Display order</label>
-            <input
-              id="plan-order"
-              type="number"
-              min={1}
-              max={maxOrder ?? 99}
-              value={displayOrder}
-              onChange={(e) => setDisplayOrder(Number(e.target.value) || 1)}
-            />
+      <section className="admin-card plan-step" id="plan-image" aria-labelledby="plan-image-title">
+        <div className="plan-step-heading">
+          <span className="plan-step-count">03</span>
+          <div>
+            <h2 id="plan-image-title">Hero image <span className="plan-optional">Optional</span></h2>
+            <p>Choose a landscape photo (16:9). It is automatically resized, cropped, and converted to WebP.</p>
           </div>
         </div>
-      </div>
-
-      <div className="admin-card">
-        <h2>Hero image</h2>
-        <p className="admin-card-sub">
-          Landscape image (16:9). Any photo you upload is automatically resized, cropped
-          and converted to WebP — you do not need to edit it first.
-        </p>
-        <div className="upload-box">
-          {heroUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element -- admin preview of arbitrary Supabase URL
-            <img className="upload-preview" src={heroUrl} alt="Hero image preview" />
-          ) : (
-            <div className="upload-preview" style={{ display: "grid", placeItems: "center", color: "#8a8574", fontSize: ".8rem" }}>
-              No image yet
-            </div>
-          )}
-          <div>
+        <div className="upload-box plan-image-upload">
+          <div className="plan-image-preview-frame">
+            {heroUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- admin preview of arbitrary Supabase URL
+              <img key={heroUrl} className="upload-preview plan-image-preview" src={heroUrl} alt="Hero image preview" />
+            ) : (
+              <div className="plan-image-placeholder">
+                <span>16:9</span>
+                <strong>Your plan image</strong>
+                <small>A landscape image will appear here</small>
+              </div>
+            )}
+          </div>
+          <div className="plan-image-controls">
+            <button
+              className="button button-secondary button-small"
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading}
+            >
+              {uploading ? "Uploading image…" : heroUrl ? "Replace image" : "Choose image"}
+            </button>
             <input
               ref={fileInputRef}
+              className="settings-file-input"
               type="file"
               accept={IMAGE_ACCEPT}
+              tabIndex={-1}
+              aria-hidden="true"
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (file) handleHeroUpload(file);
@@ -332,6 +355,10 @@ export default function PlanEditor({
               }}
               disabled={uploading}
             />
+            <small className="plan-image-file-name">
+              {heroFileName ?? (heroPath ? heroPath.split("/").pop() : "No image selected")}
+            </small>
+            <small className="plan-image-hint">JPG, PNG, WebP or AVIF · Up to 12 MB</small>
           </div>
           {uploadProgress > 0 ? (
             <div className="progress-bar" role="status" aria-label="Upload progress">
@@ -340,20 +367,20 @@ export default function PlanEditor({
           ) : null}
           {uploading ? <small>Processing image…</small> : null}
           {uploadError ? <small className="field-error" role="alert">{uploadError}</small> : null}
-          <small className="word-count">JPG, PNG, WebP or AVIF, up to 12 MB.</small>
         </div>
-      </div>
+      </section>
 
-      <div className="admin-card">
-        <h2>Key points</h2>
-        <p className="admin-card-sub">
-          Each key point has a main text and an optional custom tagline. If the tagline is
-          left blank, the site uses the shared default from Site Settings. Points can be
-          reordered with the arrows; leave a point empty to remove it.
-        </p>
+      <section className="admin-card plan-step" id="plan-points" aria-labelledby="plan-points-title">
+        <div className="plan-step-heading">
+          <span className="plan-step-count">04</span>
+          <div>
+            <h2 id="plan-points-title">Key points <span className="plan-optional">Optional</span></h2>
+            <p>Add the main benefits or details visitors should review. Use the arrows to set their display order.</p>
+          </div>
+        </div>
         <div className="key-points-editor">
           {points.length === 0 ? (
-            <p className="admin-empty">No key points yet — add the first one below.</p>
+            <p className="plan-points-empty">No key points added yet. Add one when you are ready.</p>
           ) : (
             points.map((point, index) => (
               <div className="key-point-row" key={point.id ?? `new-${index}`}>
@@ -421,18 +448,67 @@ export default function PlanEditor({
               setPoints((current) => [...current, { point_text: "", custom_tagline: "" }])
             }
           >
-            + Add key point
+            + Add a key point
           </button>
         </div>
-      </div>
+      </section>
 
-      <div className="admin-actions">
-        <button className="button button-primary" type="submit" disabled={pending || uploading}>
-          {pending ? "Saving…" : isNew ? "Create plan" : "Save changes"}
-        </button>
-        <Link className="button button-secondary" href="/admin/plans">
-          Cancel
-        </Link>
+      <section className="admin-card plan-step" id="plan-publishing" aria-labelledby="plan-publishing-title">
+        <div className="plan-step-heading">
+          <span className="plan-step-count">05</span>
+          <div>
+            <h2 id="plan-publishing-title">Visibility and order</h2>
+            <p>Choose where the plan appears. Keep it unpublished while you are still preparing it.</p>
+          </div>
+        </div>
+        <div className="admin-form-row-3">
+          <div className="form-field">
+            <label htmlFor="plan-published">Website visibility</label>
+            <select
+              id="plan-published"
+              value={isPublished ? "yes" : "no"}
+              onChange={(e) => setIsPublished(e.target.value === "yes")}
+            >
+              <option value="yes">Published — visible on the website</option>
+              <option value="no">Draft — hidden from visitors</option>
+            </select>
+          </div>
+          <div className="form-field">
+            <label htmlFor="plan-featured">Feature on homepage</label>
+            <select
+              id="plan-featured"
+              value={isFeatured ? "yes" : "no"}
+              onChange={(e) => setIsFeatured(e.target.value === "yes")}
+            >
+              <option value="no">No</option>
+              <option value="yes">Yes (maximum 3 plans)</option>
+            </select>
+          </div>
+          <div className="form-field">
+            <label htmlFor="plan-order">Display order</label>
+            <input
+              id="plan-order"
+              type="number"
+              min={1}
+              max={maxOrder ?? 99}
+              value={displayOrder}
+              onChange={(e) => setDisplayOrder(Number(e.target.value) || 1)}
+            />
+            <small className="plan-field-note">Lower numbers appear first.</small>
+          </div>
+        </div>
+      </section>
+
+      <div className="plan-save-bar">
+        <p>{pending ? "Saving your plan…" : "Your changes are saved when you submit this form."}</p>
+        <div className="admin-actions">
+          <button className="button button-primary" type="submit" disabled={pending || uploading}>
+            {pending ? "Saving…" : isNew ? "Create plan" : "Save changes"}
+          </button>
+          <Link className="button button-secondary" href="/admin/plans">
+            Cancel
+          </Link>
+        </div>
       </div>
     </form>
   );
