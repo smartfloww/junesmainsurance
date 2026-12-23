@@ -8,7 +8,8 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/client";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NotAuthenticatedError, requireAuthenticatedUser } from "@/lib/auth";
-import { deleteStorageObjectIfUnreferenced, uploadBlogVideo, uploadProcessedImage } from "@/lib/media-actions";
+import { deleteStorageObjectIfUnreferenced, uploadProcessedImage } from "@/lib/media-actions";
+import { ACCEPTED_VIDEO_TYPES, BUCKET_NAME, VIDEO_MAX_BYTES } from "@/lib/media";
 import { publicMediaUrl } from "@/lib/supabase/storage";
 
 export interface BlogMediaResult {
@@ -127,8 +128,42 @@ export async function uploadBlogContentImage(input: {
   return finishUpload(input.postId, "media_path", result, input.replacedPath, "image");
 }
 
-export async function uploadBlogMediaVideo(input: {
-  file: File;
+export async function createBlogVideoUploadUrl(input: {
+  fileSize: number;
+  contentType: string;
+  postId: string | null;
+}): Promise<{ ok: boolean; path?: string; signedUrl?: string; error?: string }> {
+  try {
+    await assertAuthenticatedUser();
+  } catch {
+    return { ok: false, error: "Not authorized to upload videos." };
+  }
+
+  if (!(ACCEPTED_VIDEO_TYPES as readonly string[]).includes(input.contentType)) {
+    return { ok: false, error: "Unsupported video format. Please upload an MP4 or WebM video." };
+  }
+  if (input.fileSize <= 0 || input.fileSize > VIDEO_MAX_BYTES) {
+    return { ok: false, error: "The video must be larger than 0 bytes and no more than 100 MB." };
+  }
+
+  const uploadVersion = randomUUID().replaceAll("-", "").slice(0, 16);
+  const safePostId = (input.postId || "new").toLowerCase().replace(/[^a-z0-9-]/g, "-");
+  const extension = input.contentType === "video/webm" ? "webm" : "mp4";
+  const path = `blog/${safePostId}-media-${uploadVersion}.${extension}`;
+  const { data, error } = await createAdminClient()
+    .storage.from(BUCKET_NAME)
+    .createSignedUploadUrl(path);
+
+  if (error || !data) {
+    console.error("video upload URL creation failed:", error?.message ?? "No upload URL returned.");
+    return { ok: false, error: "Could not prepare the video upload. Please try again." };
+  }
+
+  return { ok: true, path, signedUrl: data.signedUrl };
+}
+
+export async function completeBlogMediaVideoUpload(input: {
+  path: string;
   postId: string | null;
   replacedPath: string | null;
 }): Promise<BlogMediaResult> {
@@ -138,12 +173,15 @@ export async function uploadBlogMediaVideo(input: {
     return { ok: false, error: "Not authorized to upload videos." };
   }
 
-  const uploadVersion = randomUUID().replaceAll("-", "").slice(0, 16);
-  const baseName = `${input.postId || "new"}-media-${uploadVersion}`;
-  const result = await uploadBlogVideo({
-    file: input.file,
-    baseName,
-    replacedPath: input.replacedPath,
-  });
-  return finishUpload(input.postId, "media_path", result, input.replacedPath, "video");
+  if (!/^blog\/[a-z0-9-]+-media-[a-f0-9]{16}\.(mp4|webm)$/.test(input.path)) {
+    return { ok: false, error: "The uploaded video path is invalid. Please try again." };
+  }
+
+  return finishUpload(
+    input.postId,
+    "media_path",
+    { ok: true, path: input.path },
+    input.replacedPath,
+    "video"
+  );
 }

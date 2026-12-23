@@ -9,9 +9,10 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { createBlogPost, updateBlogPost, type BlogInput } from "../actions";
 import {
+  completeBlogMediaVideoUpload,
+  createBlogVideoUploadUrl,
   uploadBlogContentImage,
   uploadBlogCoverImage,
-  uploadBlogMediaVideo,
 } from "../upload-actions";
 import { IMAGE_ACCEPT, IMAGE_MAX_BYTES, VIDEO_ACCEPT, VIDEO_MAX_BYTES } from "@/lib/media";
 
@@ -30,6 +31,42 @@ interface PostDraft {
 }
 
 type UploadKind = "cover" | "media";
+
+function uploadVideoWithProgress(
+  signedUrl: string,
+  file: File,
+  onProgress: (loaded: number, total: number) => void
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("PUT", signedUrl);
+    request.setRequestHeader("cache-control", "max-age=3600");
+    request.setRequestHeader("content-type", file.type);
+    request.upload.addEventListener("progress", (event) => {
+      if (event.lengthComputable) {
+        onProgress(event.loaded, event.total);
+      }
+    });
+    request.addEventListener("load", () => {
+      if (request.status >= 200 && request.status < 300) {
+        resolve();
+      } else {
+        reject(
+          new Error(
+            `Storage rejected the upload (HTTP ${request.status}). Check the storage size limit and try again.`
+          )
+        );
+      }
+    });
+    request.addEventListener("error", () => reject(new Error("The network connection was lost.")));
+    request.addEventListener("abort", () => reject(new Error("The upload was cancelled.")));
+    request.send(file);
+  });
+}
+
+function formatMegabytes(bytes: number): string {
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 export default function BlogEditor({
   post,
@@ -56,7 +93,7 @@ export default function BlogEditor({
   const [mediaPreview, setMediaPreview] = useState<string | null>(post.media_url);
   const [uploading, setUploading] = useState<UploadKind | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [progress, setProgress] = useState(0);
+  const [videoProgress, setVideoProgress] = useState<{ loaded: number; total: number } | null>(null);
 
   async function handleCoverUpload(file: File) {
     setUploadError(null);
@@ -65,7 +102,6 @@ export default function BlogEditor({
       return;
     }
     setUploading("cover");
-    setProgress(20);
     try {
       const result = await uploadBlogCoverImage({
         file,
@@ -82,9 +118,7 @@ export default function BlogEditor({
     } catch {
       setUploadError("The cover image upload was interrupted. Please try again.");
     } finally {
-      setProgress(100);
       setUploading(null);
-      setTimeout(() => setProgress(0), 600);
     }
   }
 
@@ -99,18 +133,36 @@ export default function BlogEditor({
       return;
     }
     setUploading("media");
-    setProgress(20);
+    setVideoProgress(nextType === "video" ? { loaded: 0, total: file.size } : null);
 
     try {
-      const result =
-        nextType === "video"
-          ? await uploadBlogMediaVideo({ file, postId: postId || null, replacedPath: mediaPath })
-          : await uploadBlogContentImage({
+      let result;
+      if (nextType === "video") {
+        const prepared = await createBlogVideoUploadUrl({
+          fileSize: file.size,
+          contentType: file.type,
+          postId: postId || null,
+        });
+        if (!prepared.ok || !prepared.path || !prepared.signedUrl) {
+          setUploadError(prepared.error ?? "Could not prepare the video upload.");
+          return;
+        }
+        await uploadVideoWithProgress(prepared.signedUrl, file, (loaded, total) =>
+          setVideoProgress({ loaded, total })
+        );
+        result = await completeBlogMediaVideoUpload({
+          path: prepared.path,
+          postId: postId || null,
+          replacedPath: mediaPath,
+        });
+      } else {
+        result = await uploadBlogContentImage({
               file,
               postId: postId || null,
               heading,
               replacedPath: mediaPath,
             });
+      }
 
       if (result.ok && result.path) {
         setMediaPath(result.path);
@@ -119,12 +171,15 @@ export default function BlogEditor({
       } else {
         setUploadError(result.error ?? "The media file could not be uploaded.");
       }
-    } catch {
-      setUploadError(`The ${nextType} upload was interrupted. Please try again.`);
+    } catch (error) {
+      setUploadError(
+        error instanceof Error
+          ? `The ${nextType} upload failed. ${error.message}`
+          : `The ${nextType} upload failed. Please try again.`
+      );
     } finally {
-      setProgress(100);
       setUploading(null);
-      setTimeout(() => setProgress(0), 600);
+      setVideoProgress(null);
     }
   }
 
@@ -321,7 +376,13 @@ export default function BlogEditor({
               </label>
             </div>
           </div>
-          {uploading === "media" ? <small>Uploading media…</small> : null}
+          {uploading === "media" ? (
+            <small>
+              {videoProgress === null
+                ? "Uploading media…"
+                : `Uploading video… ${Math.round((videoProgress.loaded / videoProgress.total) * 100)}% (${formatMegabytes(videoProgress.loaded)} uploaded, ${formatMegabytes(videoProgress.total - videoProgress.loaded)} remaining)`}
+            </small>
+          ) : null}
           {mediaPath ? (
             <button
               type="button"
@@ -357,9 +418,21 @@ export default function BlogEditor({
         </div>
       </div>
 
-      {progress > 0 ? (
-        <div className="progress-bar" role="status" aria-label="Upload progress" style={{ marginBottom: 18 }}>
-          <span style={{ width: `${progress}%` }} />
+      {uploading === "media" && videoProgress !== null ? (
+        <div
+          className="progress-bar"
+          role="progressbar"
+          aria-label="Video upload progress"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round((videoProgress.loaded / videoProgress.total) * 100)}
+          style={{ marginBottom: 18 }}
+        >
+          <span
+            style={{
+              width: `${Math.round((videoProgress.loaded / videoProgress.total) * 100)}%`,
+            }}
+          />
         </div>
       ) : null}
       {uploadError ? <p className="notice notice-error" role="alert">{uploadError}</p> : null}
