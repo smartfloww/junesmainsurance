@@ -7,6 +7,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import CtaSection from "@/app/_components/CtaSection";
+import BlogVideoPlayer from "@/app/_components/BlogVideoPlayer";
 import { publicMediaUrl } from "@/lib/supabase/storage";
 import { getPostBySlug, getSiteSettings } from "@/lib/queries";
 
@@ -79,17 +80,7 @@ export default async function BlogPostPage({ params }: Params) {
           {mediaUrl ? (
             <figure className="blog-media">
               {post.media_type === "video" ? (
-                // eslint-disable-next-line jsx-a11y/media-has-caption -- decorative media block
-                <video
-                  controls
-                  controlsList="nodownload"
-                  preload="metadata"
-                  playsInline
-                  poster={coverUrl ?? undefined}
-                >
-                  <source src={mediaUrl} type={videoContentType} />
-                  Your browser does not support the video tag.
-                </video>
+                <BlogVideoPlayer src={mediaUrl} type={videoContentType} />
               ) : (
                 <Image
                   src={mediaUrl}
