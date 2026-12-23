@@ -80,7 +80,13 @@ export default async function BlogPostPage({ params }: Params) {
             <figure className="blog-media">
               {post.media_type === "video" ? (
                 // eslint-disable-next-line jsx-a11y/media-has-caption -- decorative media block
-                <video controls preload="metadata" playsInline>
+                <video
+                  controls
+                  controlsList="nodownload"
+                  preload="metadata"
+                  playsInline
+                  poster={coverUrl ?? undefined}
+                >
                   <source src={mediaUrl} type={videoContentType} />
                   Your browser does not support the video tag.
                 </video>

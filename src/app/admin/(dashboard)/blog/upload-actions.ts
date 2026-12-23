@@ -1,5 +1,4 @@
-// Server actions for blog media uploads: cover image (16:9 WebP), content
-// image (16:9 WebP) and the single video block (MP4/WebM, max 100 MB).
+// Small server actions for preparing and finalizing direct blog video uploads.
 
 "use server";
 
@@ -8,7 +7,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/client";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NotAuthenticatedError, requireAuthenticatedUser } from "@/lib/auth";
-import { deleteStorageObjectIfUnreferenced, uploadProcessedImage } from "@/lib/media-actions";
+import { deleteStorageObjectIfUnreferenced } from "@/lib/media-actions";
 import { ACCEPTED_VIDEO_TYPES, BUCKET_NAME, VIDEO_MAX_BYTES } from "@/lib/media";
 import { publicMediaUrl } from "@/lib/supabase/storage";
 
@@ -78,54 +77,6 @@ async function finishUpload(
   }
 
   return { ok: true, path: result.path, url: publicMediaUrl(result.path) ?? undefined };
-}
-
-export async function uploadBlogCoverImage(input: {
-  file: File;
-  postId: string | null;
-  heading: string;
-  replacedPath: string | null;
-}): Promise<BlogMediaResult> {
-  try {
-    await assertAuthenticatedUser();
-  } catch {
-    return { ok: false, error: "Not authorized to upload images." };
-  }
-
-  const uploadVersion = randomUUID().replaceAll("-", "").slice(0, 16);
-  const baseName = `${input.postId || "new"}-cover-${uploadVersion}`;
-  const result = await uploadProcessedImage({
-    file: input.file,
-    slot: "blogCover",
-    folder: "blog",
-    baseName,
-    replacedPath: input.replacedPath,
-  });
-  return finishUpload(input.postId, "cover_image_path", result, input.replacedPath);
-}
-
-export async function uploadBlogContentImage(input: {
-  file: File;
-  postId: string | null;
-  heading: string;
-  replacedPath: string | null;
-}): Promise<BlogMediaResult> {
-  try {
-    await assertAuthenticatedUser();
-  } catch {
-    return { ok: false, error: "Not authorized to upload images." };
-  }
-
-  const uploadVersion = randomUUID().replaceAll("-", "").slice(0, 16);
-  const baseName = `${input.postId || "new"}-media-${uploadVersion}`;
-  const result = await uploadProcessedImage({
-    file: input.file,
-    slot: "blogMedia",
-    folder: "blog",
-    baseName,
-    replacedPath: input.replacedPath,
-  });
-  return finishUpload(input.postId, "media_path", result, input.replacedPath, "image");
 }
 
 export async function createBlogVideoUploadUrl(input: {

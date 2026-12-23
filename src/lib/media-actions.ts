@@ -1,7 +1,4 @@
-// Shared server-side media actions used by the plan, blog and settings
-// editors. Every action verifies the signed-in user, validates the file,
-// processes images with Sharp, uploads to the website-media bucket, and
-// cleans up the replaced file when it is no longer referenced anywhere.
+// Shared server-side image processing and storage cleanup helpers.
 
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -9,7 +6,6 @@ import { BUCKET_NAME, type ImageSlotName } from "@/lib/media";
 import {
   processImageForSlot,
   validateImageFile,
-  validateVideoFile,
 } from "@/lib/media-processing";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -112,47 +108,4 @@ export async function uploadProcessedImage(options: {
   return { ok: true, path: processed.path };
 }
 
-/**
- * Uploads a video (MP4/WebM) into the blog folder. No transcoding — the
- * 100 MB size limit keeps playback reasonable on shared hosting.
- */
-export async function uploadBlogVideo(options: {
-  file: File;
-  baseName: string;
-  replacedPath: string | null | undefined;
-}): Promise<UploadResult> {
-  const validationError = validateVideoFile(options.file);
-  if (validationError) return { ok: false, error: validationError };
-
-  const safeName = options.baseName
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "")
-    .slice(0, 60);
-  if (!safeName) {
-    return { ok: false, error: "Could not derive a safe file name." };
-  }
-
-  const extension = options.file.type === "video/webm" ? "webm" : "mp4";
-  const path = `blog/${safeName}.${extension}`;
-
-  const admin = createAdminClient();
-  const { error } = await admin.storage
-    .from(BUCKET_NAME)
-    .upload(path, Buffer.from(await options.file.arrayBuffer()), {
-      contentType: options.file.type,
-      upsert: true,
-    });
-
-  if (error) {
-    console.error("video upload failed:", error.message);
-    return { ok: false, error: "The video could not be uploaded. Please try again." };
-  }
-
-  if (options.replacedPath && options.replacedPath !== path) {
-    await deleteStorageObjectIfUnreferenced(admin, options.replacedPath);
-  }
-
-  return { ok: true, path };
-}
 

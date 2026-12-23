@@ -11,9 +11,13 @@ import { createBlogPost, updateBlogPost, type BlogInput } from "../actions";
 import {
   completeBlogMediaVideoUpload,
   createBlogVideoUploadUrl,
-  uploadBlogContentImage,
-  uploadBlogCoverImage,
 } from "../upload-actions";
+import UploadProgress from "@/app/admin/_components/UploadProgress";
+import {
+  uploadImageWithProgress,
+  uploadVideoWithProgress,
+  type UploadProgressState,
+} from "@/lib/browser-uploads";
 import { IMAGE_ACCEPT, IMAGE_MAX_BYTES, VIDEO_ACCEPT, VIDEO_MAX_BYTES } from "@/lib/media";
 
 interface PostDraft {
@@ -31,42 +35,6 @@ interface PostDraft {
 }
 
 type UploadKind = "cover" | "media";
-
-function uploadVideoWithProgress(
-  signedUrl: string,
-  file: File,
-  onProgress: (loaded: number, total: number) => void
-): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const request = new XMLHttpRequest();
-    request.open("PUT", signedUrl);
-    request.setRequestHeader("cache-control", "max-age=3600");
-    request.setRequestHeader("content-type", file.type);
-    request.upload.addEventListener("progress", (event) => {
-      if (event.lengthComputable) {
-        onProgress(event.loaded, event.total);
-      }
-    });
-    request.addEventListener("load", () => {
-      if (request.status >= 200 && request.status < 300) {
-        resolve();
-      } else {
-        reject(
-          new Error(
-            `Storage rejected the upload (HTTP ${request.status}). Check the storage size limit and try again.`
-          )
-        );
-      }
-    });
-    request.addEventListener("error", () => reject(new Error("The network connection was lost.")));
-    request.addEventListener("abort", () => reject(new Error("The upload was cancelled.")));
-    request.send(file);
-  });
-}
-
-function formatMegabytes(bytes: number): string {
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 export default function BlogEditor({
   post,
@@ -93,7 +61,8 @@ export default function BlogEditor({
   const [mediaPreview, setMediaPreview] = useState<string | null>(post.media_url);
   const [uploading, setUploading] = useState<UploadKind | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [videoProgress, setVideoProgress] = useState<{ loaded: number; total: number } | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<UploadProgressState | null>(null);
+  const [mediaUploadType, setMediaUploadType] = useState<"image" | "video">("image");
 
   async function handleCoverUpload(file: File) {
     setUploadError(null);
@@ -102,23 +71,25 @@ export default function BlogEditor({
       return;
     }
     setUploading("cover");
+    setUploadProgress({ loaded: 0, total: file.size, phase: "uploading" });
     try {
-      const result = await uploadBlogCoverImage({
+      const result = await uploadImageWithProgress(
         file,
-        postId: postId || null,
-        heading,
-        replacedPath: coverPath,
-      });
+        "blog-cover",
+        { postId: postId || "", heading, replacedPath: coverPath ?? "" },
+        setUploadProgress
+      );
       if (result.ok && result.path) {
         setCoverPath(result.path);
         setCoverPreview(result.url ?? null);
       } else {
         setUploadError(result.error ?? "The cover image could not be uploaded.");
       }
-    } catch {
-      setUploadError("The cover image upload was interrupted. Please try again.");
+    } catch (error) {
+      setUploadError(error instanceof Error ? error.message : "The cover image upload failed.");
     } finally {
       setUploading(null);
+      setUploadProgress(null);
     }
   }
 
@@ -133,10 +104,11 @@ export default function BlogEditor({
       return;
     }
     setUploading("media");
-    setVideoProgress(nextType === "video" ? { loaded: 0, total: file.size } : null);
+    setMediaUploadType(nextType);
+    setUploadProgress({ loaded: 0, total: file.size, phase: "uploading" });
 
     try {
-      let result;
+      let result: { ok: boolean; path?: string; url?: string; error?: string };
       if (nextType === "video") {
         const prepared = await createBlogVideoUploadUrl({
           fileSize: file.size,
@@ -147,21 +119,20 @@ export default function BlogEditor({
           setUploadError(prepared.error ?? "Could not prepare the video upload.");
           return;
         }
-        await uploadVideoWithProgress(prepared.signedUrl, file, (loaded, total) =>
-          setVideoProgress({ loaded, total })
-        );
+        await uploadVideoWithProgress(prepared.signedUrl, file, setUploadProgress);
+        setUploadProgress({ loaded: file.size, total: file.size, phase: "processing" });
         result = await completeBlogMediaVideoUpload({
           path: prepared.path,
           postId: postId || null,
           replacedPath: mediaPath,
         });
       } else {
-        result = await uploadBlogContentImage({
-              file,
-              postId: postId || null,
-              heading,
-              replacedPath: mediaPath,
-            });
+        result = await uploadImageWithProgress(
+          file,
+          "blog-media",
+          { postId: postId || "", heading, replacedPath: mediaPath ?? "" },
+          setUploadProgress
+        );
       }
 
       if (result.ok && result.path) {
@@ -179,7 +150,7 @@ export default function BlogEditor({
       );
     } finally {
       setUploading(null);
-      setVideoProgress(null);
+      setUploadProgress(null);
     }
   }
 
@@ -290,7 +261,7 @@ export default function BlogEditor({
           Landscape (16:9). Automatically resized, cropped and converted to WebP. Required
           before publishing. JPG, PNG, WebP or AVIF, up to 12 MB.
         </p>
-        <div className="upload-box">
+        <div className="upload-box admin-media-upload blog-upload-box">
           {coverPath && coverUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- admin preview
             <img className="upload-preview" src={coverUrl} alt="Cover preview" />
@@ -315,6 +286,9 @@ export default function BlogEditor({
             {coverPath ? "Replace cover image" : "Choose cover image"}
           </label>
           {uploading === "cover" ? <small>Uploading cover image…</small> : null}
+          {uploading === "cover" && uploadProgress ? (
+            <UploadProgress progress={uploadProgress} item="cover image" />
+          ) : null}
         </div>
       </div>
 
@@ -326,10 +300,16 @@ export default function BlogEditor({
           to 100 MB.
         </p>
 
-        <div className="upload-box">
+        <div className="upload-box admin-media-upload blog-upload-box">
           {mediaPath && mediaUrl ? (
             mediaType === "video" ? (
-              <video className="upload-preview" src={mediaUrl} controls preload="metadata" />
+              <video
+                className="upload-preview"
+                src={mediaUrl}
+                controls
+                controlsList="nodownload"
+                preload="metadata"
+              />
             ) : (
               // eslint-disable-next-line @next/next/no-img-element -- admin preview
               <img className="upload-preview" src={mediaUrl} alt="Media block preview" />
@@ -376,12 +356,11 @@ export default function BlogEditor({
               </label>
             </div>
           </div>
-          {uploading === "media" ? (
-            <small>
-              {videoProgress === null
-                ? "Uploading media…"
-                : `Uploading video… ${Math.round((videoProgress.loaded / videoProgress.total) * 100)}% (${formatMegabytes(videoProgress.loaded)} uploaded, ${formatMegabytes(videoProgress.total - videoProgress.loaded)} remaining)`}
-            </small>
+          {uploading === "media" && uploadProgress ? (
+            <UploadProgress
+              progress={uploadProgress}
+              item={mediaUploadType === "video" ? "video" : "media image"}
+            />
           ) : null}
           {mediaPath ? (
             <button
@@ -418,23 +397,6 @@ export default function BlogEditor({
         </div>
       </div>
 
-      {uploading === "media" && videoProgress !== null ? (
-        <div
-          className="progress-bar"
-          role="progressbar"
-          aria-label="Video upload progress"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round((videoProgress.loaded / videoProgress.total) * 100)}
-          style={{ marginBottom: 18 }}
-        >
-          <span
-            style={{
-              width: `${Math.round((videoProgress.loaded / videoProgress.total) * 100)}%`,
-            }}
-          />
-        </div>
-      ) : null}
       {uploadError ? <p className="notice notice-error" role="alert">{uploadError}</p> : null}
 
       <div className="admin-actions">

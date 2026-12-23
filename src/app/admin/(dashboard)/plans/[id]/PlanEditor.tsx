@@ -8,7 +8,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { createPlan, savePlanKeyPoints, updatePlan, type PlanInput } from "../actions";
-import { uploadPlanHeroImage } from "../upload-actions";
+import UploadProgress from "@/app/admin/_components/UploadProgress";
+import { uploadImageWithProgress, type UploadProgressState } from "@/lib/browser-uploads";
 import { FULL_DESCRIPTION_MAX_WORDS, IMAGE_ACCEPT, IMAGE_MAX_BYTES } from "@/lib/media";
 
 interface PlanDraft {
@@ -68,7 +69,7 @@ export default function PlanEditor({
   const [heroFileName, setHeroFileName] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadProgress, setUploadProgress] = useState<UploadProgressState | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const wordCount = useMemo(
@@ -98,16 +99,15 @@ export default function PlanEditor({
     const localPreview = URL.createObjectURL(file);
     setHeroPreview(localPreview);
     setHeroFileName(file.name);
-    setUploadProgress(10);
+    setUploadProgress({ loaded: 0, total: file.size, phase: "uploading" });
     setUploading(true);
     try {
-      const result = await uploadPlanHeroImage({
+      const result = await uploadImageWithProgress(
         file,
-        planId: planId || null,
-        heading: heading || "plan",
-        replacedPath: heroPath,
-      });
-      setUploadProgress(100);
+        "plan-hero",
+        { planId: planId || "", heading: heading || "plan", replacedPath: heroPath ?? "" },
+        setUploadProgress
+      );
       if (!result.ok || !result.url) {
         setHeroPreview(previousPreview);
         setHeroFileName(null);
@@ -118,14 +118,14 @@ export default function PlanEditor({
         setHeroFileName(result.path?.split("/").pop() ?? file.name);
         setMessage({ ok: true, text: "Image uploaded and processed." });
       }
-    } catch {
+    } catch (error) {
       setHeroPreview(previousPreview);
       setHeroFileName(null);
-      setUploadError("The image could not be uploaded. Please try again.");
+      setUploadError(error instanceof Error ? error.message : "The image upload failed.");
     } finally {
       URL.revokeObjectURL(localPreview);
       setUploading(false);
-      setTimeout(() => setUploadProgress(0), 600);
+      setUploadProgress(null);
     }
   }
 
@@ -319,7 +319,7 @@ export default function PlanEditor({
             <p>Choose a landscape photo (16:9). It is automatically resized, cropped, and converted to WebP.</p>
           </div>
         </div>
-        <div className="upload-box plan-image-upload">
+        <div className="upload-box admin-media-upload plan-image-upload">
           <div className="plan-image-preview-frame">
             {heroUrl ? (
               // eslint-disable-next-line @next/next/no-img-element -- admin preview of arbitrary Supabase URL
@@ -360,12 +360,9 @@ export default function PlanEditor({
             </small>
             <small className="plan-image-hint">JPG, PNG, WebP or AVIF · Up to 12 MB</small>
           </div>
-          {uploadProgress > 0 ? (
-            <div className="progress-bar" role="status" aria-label="Upload progress">
-              <span style={{ width: `${uploadProgress}%` }} />
-            </div>
+          {uploading && uploadProgress ? (
+            <UploadProgress progress={uploadProgress} item="plan image" />
           ) : null}
-          {uploading ? <small>Processing image…</small> : null}
           {uploadError ? <small className="field-error" role="alert">{uploadError}</small> : null}
         </div>
       </section>

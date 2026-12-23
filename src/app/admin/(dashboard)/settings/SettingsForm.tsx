@@ -5,12 +5,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import {
-  updateSiteSettings,
-  uploadHomeArtwork,
-  uploadProfilePhoto,
-  type SettingsInput,
-} from "./actions";
+import { updateSiteSettings, type SettingsInput } from "./actions";
+import UploadProgress from "@/app/admin/_components/UploadProgress";
+import { uploadImageWithProgress, type UploadProgressState } from "@/lib/browser-uploads";
 import { IMAGE_ACCEPT, IMAGE_MAX_BYTES } from "@/lib/media";
 
 interface InitialSettings extends SettingsInput {
@@ -49,6 +46,7 @@ export default function SettingsForm({
   const [artworkPath, setArtworkPath] = useState(settings.home_artwork_path);
   const [uploading, setUploading] = useState<"profile" | "artwork" | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<UploadProgressState | null>(null);
 
   function set<K extends keyof SettingsInput>(key: K, value: SettingsInput[K]) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -74,23 +72,30 @@ export default function SettingsForm({
     const localPreviewUrl = URL.createObjectURL(file);
     setProfileUrl(localPreviewUrl);
     setUploading("profile");
+    setUploadProgress({ loaded: 0, total: file.size, phase: "uploading" });
     try {
-      const result = await uploadProfilePhoto({ file, replacedPath: profilePath });
+      const result = await uploadImageWithProgress(
+        file,
+        "profile-photo",
+        { replacedPath: profilePath ?? "" },
+        setUploadProgress
+      );
       if (result.ok && result.url) {
         setProfilePath(result.path ?? profilePath);
         setProfileUrl(result.url);
-        setMessage({ ok: true, text: result.message });
+        setMessage({ ok: true, text: "Profile photo updated." });
         router.refresh();
       } else {
         setProfileUrl(previousUrl);
-        setUploadError(result.message);
+        setUploadError(result.error ?? "The photo could not be uploaded.");
       }
-    } catch {
+    } catch (error) {
       setProfileUrl(previousUrl);
-      setUploadError("The photo upload was interrupted. Please try again.");
+      setUploadError(error instanceof Error ? error.message : "The photo upload failed.");
     } finally {
       URL.revokeObjectURL(localPreviewUrl);
       setUploading(null);
+      setUploadProgress(null);
     }
   }
 
@@ -104,23 +109,30 @@ export default function SettingsForm({
     const localPreviewUrl = URL.createObjectURL(file);
     setArtworkUrl(localPreviewUrl);
     setUploading("artwork");
+    setUploadProgress({ loaded: 0, total: file.size, phase: "uploading" });
     try {
-      const result = await uploadHomeArtwork({ file, replacedPath: artworkPath });
+      const result = await uploadImageWithProgress(
+        file,
+        "home-artwork",
+        { replacedPath: artworkPath ?? "" },
+        setUploadProgress
+      );
       if (result.ok && result.url) {
         setArtworkPath(result.path ?? artworkPath);
         setArtworkUrl(result.url);
-        setMessage({ ok: true, text: result.message });
+        setMessage({ ok: true, text: "Home artwork updated." });
         router.refresh();
       } else {
         setArtworkUrl(previousUrl);
-        setUploadError(result.message);
+        setUploadError(result.error ?? "The artwork could not be uploaded.");
       }
-    } catch {
+    } catch (error) {
       setArtworkUrl(previousUrl);
-      setUploadError("The artwork upload was interrupted. Please try again.");
+      setUploadError(error instanceof Error ? error.message : "The artwork upload failed.");
     } finally {
       URL.revokeObjectURL(localPreviewUrl);
       setUploading(null);
+      setUploadProgress(null);
     }
   }
 
@@ -139,7 +151,7 @@ export default function SettingsForm({
           Square photo of the adviser (1:1). Used on the homepage hero and About page.
           Automatically cropped and converted to WebP.
         </p>
-        <div className="upload-box settings-upload-box">
+        <div className="upload-box admin-media-upload settings-upload-box">
           {profileUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- admin preview
             <img key={profileUrl} className="upload-preview upload-preview-square settings-preview" src={profileUrl} alt="Profile photo preview" />
@@ -168,6 +180,9 @@ export default function SettingsForm({
             }}
             />
             <small>JPG, PNG, WebP or AVIF · Up to 12 MB. The preview updates as soon as you select an image.</small>
+            {uploading === "profile" && uploadProgress ? (
+              <UploadProgress progress={uploadProgress} item="profile photo" />
+            ) : null}
           </div>
         </div>
       </div>
@@ -178,7 +193,7 @@ export default function SettingsForm({
           The portrait-format illustration next to “Why protection comes first” on the
           homepage (5:6). Any replacement is resized automatically.
         </p>
-        <div className="upload-box settings-upload-box">
+        <div className="upload-box admin-media-upload settings-upload-box">
           {artworkUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- admin preview
             <img key={artworkUrl} className="upload-preview settings-preview" src={artworkUrl} alt="Artwork preview" style={{ aspectRatio: "5 / 6" }} />
@@ -207,6 +222,9 @@ export default function SettingsForm({
             }}
             />
             <small>JPG, PNG, WebP or AVIF · Up to 12 MB. The preview updates as soon as you select an image.</small>
+            {uploading === "artwork" && uploadProgress ? (
+              <UploadProgress progress={uploadProgress} item="home artwork" />
+            ) : null}
           </div>
         </div>
       </div>

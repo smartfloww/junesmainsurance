@@ -1,24 +1,14 @@
-// Server actions for site settings (signed-in users): text updates plus profile
-// photo / home artwork uploads through the Sharp pipeline.
+// Server actions for signed-in site settings text updates.
 
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { randomUUID } from "node:crypto";
 import { createClient } from "@/lib/supabase/client";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { NotAuthenticatedError, requireAuthenticatedUser } from "@/lib/auth";
-import {
-  deleteStorageObjectIfUnreferenced,
-  uploadProcessedImage,
-} from "@/lib/media-actions";
-import { publicMediaUrl } from "@/lib/supabase/storage";
 
 export interface SettingsResult {
   ok: boolean;
   message: string;
-  path?: string;
-  url?: string;
 }
 
 async function assertAuthenticatedUser() {
@@ -87,94 +77,3 @@ export async function updateSiteSettings(input: SettingsInput): Promise<Settings
   return { ok: true, message: "Settings saved." };
 }
 
-export async function uploadProfilePhoto(input: {
-  file: File;
-  replacedPath: string | null;
-}): Promise<SettingsResult> {
-  try {
-    await assertAuthenticatedUser();
-  } catch {
-    return { ok: false, message: "Not authorized." };
-  }
-
-  const result = await uploadProcessedImage({
-    file: input.file,
-    slot: "profile",
-    folder: "profile",
-    baseName: `jun-esma-headshot-${randomUUID()}`,
-    replacedPath: input.replacedPath,
-  });
-  if (!result.ok || !result.path) {
-    return { ok: false, message: result.error ?? "The photo could not be uploaded." };
-  }
-
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from("site_settings")
-    .update({ profile_photo_path: result.path })
-    .eq("id", true);
-  if (error) {
-    const admin = createAdminClient();
-    await deleteStorageObjectIfUnreferenced(admin, result.path);
-    return { ok: false, message: "Photo uploaded, but saving failed. Please try again." };
-  }
-
-  if (input.replacedPath && input.replacedPath !== result.path) {
-    await deleteStorageObjectIfUnreferenced(createAdminClient(), input.replacedPath);
-  }
-
-  revalidatePublicPages();
-  revalidatePath("/admin/settings");
-  return {
-    ok: true,
-    message: "Profile photo updated.",
-    path: result.path,
-    url: publicMediaUrl(result.path) ?? undefined,
-  };
-}
-
-export async function uploadHomeArtwork(input: {
-  file: File;
-  replacedPath: string | null;
-}): Promise<SettingsResult> {
-  try {
-    await assertAuthenticatedUser();
-  } catch {
-    return { ok: false, message: "Not authorized." };
-  }
-
-  const result = await uploadProcessedImage({
-    file: input.file,
-    slot: "homeArtwork",
-    folder: "home",
-    baseName: `home-artwork-${randomUUID()}`,
-    replacedPath: input.replacedPath,
-  });
-  if (!result.ok || !result.path) {
-    return { ok: false, message: result.error ?? "The artwork could not be uploaded." };
-  }
-
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from("site_settings")
-    .update({ home_artwork_path: result.path })
-    .eq("id", true);
-  if (error) {
-    const admin = createAdminClient();
-    await deleteStorageObjectIfUnreferenced(admin, result.path);
-    return { ok: false, message: "Artwork uploaded, but saving failed. Please try again." };
-  }
-
-  if (input.replacedPath && input.replacedPath !== result.path) {
-    await deleteStorageObjectIfUnreferenced(createAdminClient(), input.replacedPath);
-  }
-
-  revalidatePublicPages();
-  revalidatePath("/admin/settings");
-  return {
-    ok: true,
-    message: "Home artwork updated.",
-    path: result.path,
-    url: publicMediaUrl(result.path) ?? undefined,
-  };
-}

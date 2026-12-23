@@ -203,7 +203,8 @@ h3 { margin-bottom: 10px; font-size: clamp(1.35rem, 2.2vw, 1.8rem); line-height:
 .prose-block { color: var(--ink-soft); font-size: 1.02rem; line-height: 1.85; }
 .prose-block + .prose-block { margin-top: 22px; }
 .blog-media { margin: 44px 0; }
-.blog-media img, .blog-media video { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--paper-deep); }
+.blog-media img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--paper-deep); }
+.blog-media video { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; border-radius: 8px; background: #10191e; box-shadow: 0 12px 30px rgba(12, 24, 32, .14); }
 .video-wrap { position: relative; overflow: hidden; }
 .video-wrap video { display: block; width: 100%; height: auto; }
 
@@ -474,13 +475,24 @@ html.motion-ready .reveal.is-visible { opacity: 1; transform: none; }
 .word-count { color: var(--muted); font-size: .76rem; }
 .word-count.is-over { color: #8f3d3d; font-weight: 700; }
 .upload-box { display: grid; gap: 10px; padding: 18px; border: 1px dashed #b7b3a5; background: #faf9f5; }
+.admin-media-upload { border: 1px solid #dedbd1; border-radius: 6px; background: #fbfaf6; }
+.blog-upload-box > .upload-preview { max-width: min(720px, 100%); }
+.blog-upload-box .admin-form-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.blog-upload-box > .button { width: fit-content; }
+.upload-progress { display: grid; gap: 8px; width: 100%; min-width: 0; padding: 12px 14px; border: 1px solid #e0ddd2; background: var(--white); }
+.upload-progress-heading, .upload-progress-details { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-width: 0; }
+.upload-progress-heading { color: var(--ink); font-size: .82rem; font-weight: 600; }
+.upload-progress-heading strong { color: var(--brass-deep); font-variant-numeric: tabular-nums; }
+.upload-progress-track { height: 7px; overflow: hidden; border-radius: 4px; background: #e7e5df; }
+.upload-progress-track > span { display: block; height: 100%; border-radius: inherit; background: var(--brass-deep); transition: width .16s linear; }
+.upload-progress-details { flex-wrap: wrap; color: var(--muted); font-size: .72rem; font-variant-numeric: tabular-nums; }
 .upload-chooser { display: grid; justify-items: start; gap: 8px; align-content: start; }
 .upload-chooser .button { cursor: pointer; }
 .upload-chooser:focus-within .button { outline: 2px solid var(--brass-deep); outline-offset: 3px; }
 .upload-preview { max-width: 320px; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border: 1px solid var(--rule); background: var(--paper-deep); }
 .upload-preview-square { aspect-ratio: 1 / 1; }
 .settings-upload-box { grid-template-columns: minmax(140px, 220px) minmax(0, 1fr); align-items: center; gap: 22px; }
-.settings-upload-box .upload-preview { max-width: 220px; }
+.settings-upload-box .upload-preview { max-width: 270px; }
 .settings-preview { animation: settings-preview-in .24s ease-out both; }
 @keyframes settings-preview-in { from { opacity: .45; transform: scale(.985); } to { opacity: 1; transform: scale(1); } }
 .settings-upload-controls { display: grid; justify-items: start; gap: 12px; }
@@ -490,8 +502,6 @@ html.motion-ready .reveal.is-visible { opacity: 1; transform: none; }
 .settings-save-bar { position: sticky; bottom: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; gap: 18px; margin-top: 22px; padding: 14px 18px; border: 1px solid #dedbd1; background: rgba(250, 249, 245, .96); box-shadow: 0 -8px 24px rgba(23, 43, 58, .08); backdrop-filter: blur(8px); }
 .settings-save-bar > span { color: var(--muted); font-size: .82rem; }
 .settings-save-bar .button { min-width: 190px; }
-.progress-bar { position: relative; height: 8px; overflow: hidden; border-radius: 99px; background: #e4e1d7; }
-.progress-bar > span { position: absolute; inset: 0 auto 0 0; width: 0%; background: var(--brass-deep); transition: width .2s ease; }
 .notice { margin-bottom: 22px; padding: 14px 16px; border-left: 3px solid var(--brass-deep); background: #f6f2e5; font-size: .88rem; }
 .notice-error { border-left-color: #a34040; background: #f6e8e6; }
 .notice-success { border-left-color: #4e7a4e; background: #edf2ea; }
@@ -549,7 +559,7 @@ html.motion-ready .reveal.is-visible { opacity: 1; transform: none; }
 .plan-image-file-name { max-width: 100%; overflow-wrap: anywhere; color: var(--ink); font-size: .82rem; font-weight: 600; }
 .plan-image-hint { color: var(--muted); font-size: .74rem; }
 .plan-step .plan-image-upload > small,
-.plan-step .plan-image-upload > .progress-bar { grid-column: 2; }
+.plan-step .plan-image-upload > .upload-progress { grid-column: 2; }
 .plan-points-empty { margin: 0; padding: 24px; border: 1px dashed #d8d5ca; border-radius: 5px; background: #fbfaf6; color: var(--muted); font-size: .86rem; text-align: center; }
 .plan-save-bar { position: sticky; bottom: 12px; z-index: 3; display: flex; justify-content: space-between; align-items: center; gap: 18px; margin-top: 20px; padding: 12px 16px; border: 1px solid #dedbd1; border-radius: 7px; background: rgba(255, 254, 250, .96); box-shadow: 0 6px 24px rgba(23, 43, 58, .12); backdrop-filter: blur(8px); }
 .plan-save-bar > p { margin: 0; color: var(--muted); font-size: .8rem; }
@@ -588,7 +598,7 @@ html.motion-ready .reveal.is-visible { opacity: 1; transform: none; }
   .key-point-row .form-field:nth-child(3) { grid-column: 2; }
   .row-controls { grid-column: 2; flex-direction: row; flex-wrap: wrap; }
   .settings-upload-box { grid-template-columns: 1fr; }
-  .settings-upload-box .upload-preview { max-width: 100%; width: min(260px, 100%); }
+  .settings-upload-box .upload-preview { max-width: 100%; width: min(320px, 100%); }
   .settings-save-bar { flex-direction: column; align-items: stretch; }
   .key-point { grid-template-columns: 42px minmax(0, 1fr); gap: 13px; padding-block: 22px; }
   .blog-entry figure { max-width: none; }
@@ -604,7 +614,7 @@ html.motion-ready .reveal.is-visible { opacity: 1; transform: none; }
   .plan-step .plan-image-upload { grid-template-columns: 1fr; }
   .plan-image-preview-frame { grid-row: auto; }
   .plan-step .plan-image-upload > small,
-  .plan-step .plan-image-upload > .progress-bar { grid-column: 1; }
+  .plan-step .plan-image-upload > .upload-progress { grid-column: 1; }
   .plan-save-bar { flex-direction: column; align-items: stretch; }
   .plan-save-bar .admin-actions { justify-content: stretch; }
   .plan-save-bar .admin-actions .button { flex: 1; }
